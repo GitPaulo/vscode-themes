@@ -1,0 +1,39 @@
+{
+  "tokenColors": [
+    {
+      // Same scopes and color as Tsoding's keyword rule. Minimal colors some of the more
+      // specific keyword scopes white, so they are listed here explicitly to override them.
+      "scope": [
+        "keyword",
+        "keyword.operator",
+        "keyword.operator.arithmetic",
+        "keyword.operator.assignment",
+        "keyword.operator.comparison",
+        "keyword.operator.logical",
+        "keyword.operator.bitwise",
+        "keyword.operator.new",
+        "keyword.operator.expression.delete",
+        "keyword.operator.expression.typeof",
+        "keyword.operator.expression.instanceof",
+        "keyword.other.unit",
+        "keyword.control.directive",
+        "keyword.control.import.include",
+        "keyword.control.async",
+        "keyword.control.await",
+        "keyword.type.null.ts",
+        "storage.modifier",
+        "storage.modifier.async",
+        "storage.type",
+        "storage.type.annotation",
+        "storage.type.boolean.go",
+        "storage.type.string.go",
+        "storage.type.numeric.go",
+        "storage.type.cs",
+        "support.type.primitive"
+      ],
+      "settings": {
+        "foreground": "#EAE2B9"
+      }
+    }
+  ]
+}

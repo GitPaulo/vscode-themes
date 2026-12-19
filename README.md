@@ -7,18 +7,20 @@ These are my vscode themes that i've used and changed over the years 🫡
 <img width="960" height="118" alt="image" src="https://github.com/user-attachments/assets/6d37a2a0-7d6f-4245-9085-fd6f369db125" />
 
 
-### Install a release
+### Install or update
 
 ```sh
-curl -L -o gitpaulo-vscode-themes.vsix \
-  https://github.com/GitPaulo/vscode-themes/releases/download/v0.0.x/gitpaulo-vscode-themes-0.0.x.vsix
+curl -fsSL https://raw.githubusercontent.com/GitPaulo/vscode-themes/main/scripts/install.sh | bash
 ```
 
-install it,
+This installs the latest release into every VS Code CLI it finds (`code`, `code-insiders`). Run it again at any time to update; it replaces whatever version is already installed. Options:
 
 ```sh
-code --install-extension gitpaulo-vscode-themes.vsix
+curl -fsSL .../install.sh | VERSION=v0.0.7 bash       # a specific release
+curl -fsSL .../install.sh | CODE=code-insiders bash   # a specific editor CLI
 ```
+
+Open windows may need **Developer: Reload Window** to pick up an update.
 
 ### For codespaces consider
 
@@ -33,15 +35,35 @@ my-project/
 ├── gpthemes/
 │   ├── package.json
 │   └── themes/
-│       └── gitpaulo-*.json
+│       └── gitpaulo_*.json   # from `npm run build` or a release .vsix
 ├── ...
 ```
 
 ### Local Dev
 
-```sh
-npm run build # build themes
-npm run dev # builds and installs
+Requires Node (see `.nvmrc`). Run `npm install` once.
+
+Themes are generated: edit the JSONC sources in `src/`, never `themes/`.
+
+```
+src/
+├── base/vscode-colors.json   # workbench colors shared by every theme
+└── <theme>/
+    ├── metadata.json         # type, semanticHighlighting, optional per-theme "colors" overrides
+    └── syntax.json           # tokenColors + semanticTokenColors
 ```
 
-Make sure to uninstall if already previously installed or the themes will not update.
+A theme can build on another with `"extends": "<theme>"` in its `metadata.json`. It inherits everything from that theme, and its own token rules are applied on top. For example, `default` is `minimal` plus Tsoding's keyword color.
+
+Each `src/<theme>/` must have a matching `contributes.themes` entry in `package.json`; its `label` becomes the theme name.
+
+**Inner loop:** press <kbd>F5</kbd> ("Preview Themes"). This starts `npm run watch` and opens `test_files/` in an Extension Development Host. Saving any file in `src/` rebuilds the themes, and the preview window updates live. Build errors show up in the Problems panel.
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Build and validate `themes/*.json` (JSONC syntax, duplicate keys, color formats, unknown properties) |
+| `npm run watch` | Rebuild whenever `src/` or `package.json` changes |
+| `npm run package` | Build and package `dist/*.vsix` |
+| `npm run dev` | Package and install into your local VS Code via `scripts/install.sh` (replaces any installed version) |
+
+**Release:** bump `version` in `package.json`, then push a matching `v<version>` tag. CI builds the VSIX and attaches it to a GitHub release.

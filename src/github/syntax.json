@@ -443,6 +443,5 @@
     "macro": {
       "foreground": "#79c0ff"
     }
-  },
-  "_syntaxDescription": "Code highlighting rules for all programming languages"
+  }
 }

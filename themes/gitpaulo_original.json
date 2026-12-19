@@ -1,11 +1,7 @@
 {
   "$schema": "vscode://schemas/color-theme",
+  "name": "GitPaulo Original",
   "type": "dark",
-
-  // ============================================================================
-  // VSCode UI Colors - Shared across all GitPaulo themes
-  // Editor, panels, and workspace interface colors
-  // ============================================================================
   "colors": {
     "activityBar.activeBackground": "#3c3c3e",
     "activityBar.activeBorder": "#222222",
@@ -44,7 +40,7 @@
     "editor.foreground": "#ffffffde",
     "editor.hoverHighlightBackground": "#27272799",
     "editor.lineHighlightBackground": "#27272761",
-    "editor.selectionBackground": "#353535",
+    "editor.selectionBackground": "#ffffff16",
     "editor.selectionHighlightBackground": "#272727ac",
     "editor.wordHighlightBackground": "#cdc16822",
     "editor.wordHighlightBorder": "#cdc16899",
@@ -212,7 +208,6 @@
     "editorUnnecessaryCode.border": "#ff6464",
     "tab.activeBorderTop": "#c8d0d7"
   },
-
   "tokenColors": [
     {
       "scope": "emphasis",
@@ -379,6 +374,5 @@
         "fontStyle": "underline"
       }
     }
-  ],
-  "_syntaxDescription": "Code highlighting rules for all programming languages"
+  ]
 }

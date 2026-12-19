@@ -1,0 +1,5 @@
+{
+  // Minimal plus GitPaulo Tsoding's light-yellow keyword highlighting.
+  "$schema": "vscode://schemas/color-theme",
+  "extends": "minimal"
+}

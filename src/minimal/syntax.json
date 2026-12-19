@@ -1,4 +1,5 @@
 {
+  // Minimal color scheme: white text with subtle grey accents
   "tokenColors": [
     {
       "scope": "emphasis",
@@ -231,6 +232,5 @@
         "fontStyle": "underline"
       }
     }
-  ],
-  "_syntaxDescription": "Minimal color scheme: white text with subtle grey accents"
+  ]
 }

@@ -4,16 +4,33 @@
   "description": "@GitPaulo's VSCode Themes!",
   "version": "0.0.7",
   "publisher": "GitPaulo",
-  "scripts": {
-    "build": "node scripts/build-themes.js",
-    "dev": "bash scripts/dev.sh"
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GitPaulo/vscode-themes"
   },
+  "keywords": [
+    "theme",
+    "color-theme",
+    "dark",
+    "gruvbox",
+    "github",
+    "minimal"
+  ],
   "engines": {
     "vscode": "^1.50.0"
   },
   "categories": [
     "Themes"
   ],
+  "scripts": {
+    "build": "node scripts/build-themes.mjs",
+    "watch": "node scripts/build-themes.mjs --watch",
+    "vscode:prepublish": "npm run build",
+    "prepackage": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\"",
+    "package": "vsce package --out dist/",
+    "dev": "npm run package && bash scripts/install.sh dist/$npm_package_name-$npm_package_version.vsix"
+  },
   "contributes": {
     "themes": [
       {
@@ -37,10 +54,19 @@
         "path": "./themes/gitpaulo_minimal.json"
       },
       {
+        "label": "GitPaulo Default",
+        "uiTheme": "vs-dark",
+        "path": "./themes/gitpaulo_default.json"
+      },
+      {
         "label": "GitPaulo Gruvbox",
         "uiTheme": "vs-dark",
         "path": "./themes/gitpaulo_gruvbox.json"
       }
     ]
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "jsonc-parser": "^3.3.1"
   }
 }

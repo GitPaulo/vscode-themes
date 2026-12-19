@@ -41,7 +41,7 @@
     "editor.foreground": "#ffffffde",
     "editor.hoverHighlightBackground": "#27272799",
     "editor.lineHighlightBackground": "#27272761",
-    "editor.selectionBackground": "#353535",
+    "editor.selectionBackground": "#ffffff16",
     "editor.selectionHighlightBackground": "#272727ac",
     "editor.wordHighlightBackground": "#cdc16822",
     "editor.wordHighlightBorder": "#cdc16899",
