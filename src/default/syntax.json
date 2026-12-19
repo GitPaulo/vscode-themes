@@ -1,8 +1,9 @@
 {
   "tokenColors": [
     {
-      // Same scopes and color as Tsoding's keyword rule. Minimal colors some of the more
-      // specific keyword scopes white, so they are listed here explicitly to override them.
+      // Same scopes as Tsoding's keyword rule, with a more faded version of its #EAE2B9 yellow.
+      // Minimal colors some of the more specific keyword scopes white, so they are listed here
+      // explicitly to override them.
       "scope": [
         "keyword",
         "keyword.operator",
@@ -32,7 +33,7 @@
         "support.type.primitive"
       ],
       "settings": {
-        "foreground": "#EAE2B9"
+        "foreground": "#DDD9C6"
       }
     }
   ]
