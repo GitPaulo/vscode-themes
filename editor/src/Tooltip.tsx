@@ -31,7 +31,7 @@ export function Tooltip({ theme, colorOf }: Props) {
   const { first } = shorten(entry.label);
   return (
     <>
-      <Locate id={entry.id} />
+      <Locate attribute="data-ids" value={entry.id} />
       <TooltipBox
         {...hovered}
         color={colorOf(entry)}
@@ -44,8 +44,8 @@ export function Tooltip({ theme, colorOf }: Props) {
 }
 
 /** Briefly outlines everything in the preview that uses a color. */
-export const Locate = ({ id }: { id: string }) => (
-  <style>{`.preview [data-ids~="${CSS.escape(id)}"] { animation: locate 1.2s 150ms; }`}</style>
+export const Locate = ({ attribute, value }: { attribute: 'data-ids' | 'data-scopes'; value: string }) => (
+  <style>{`.preview [${attribute}~="${CSS.escape(value)}"] { animation: locate 1.2s 150ms; }`}</style>
 );
 
 interface BoxProps extends Hovered {

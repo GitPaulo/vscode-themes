@@ -57,7 +57,7 @@ export function createStore(api: Api, saveDelay = 250) {
 
   async function submit(target: Target, value: string | null, expected: string | null) {
     try {
-      receive(await api.edit({ file: target.file, path: target.path, value, expected }));
+      receive(await api.edit({ file: target.file, path: target.path, scope: target.scope, value, expected }));
     } catch (e) {
       throw new Error(`${value ?? 'The change'} was not saved. ${e instanceof Error ? e.message : e}`);
     }
@@ -87,10 +87,13 @@ export function createStore(api: Api, saveDelay = 250) {
 
   /** Shows a color immediately and saves it once changes pause. */
   function change(target: Target, value: string) {
-    if (snapshot.draft && !sameTarget(snapshot.draft.target, target)) flush();
+    const isFirst = !snapshot.draft || !sameTarget(snapshot.draft.target, target);
+    if (isFirst) flush();
     update({ draft: { target, value } });
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, saveDelay);
+    // Nothing in the preview uses a new rule until it is saved, so do not wait.
+    if (isFirst && target.scope !== undefined) flush();
   }
 
   function flush() {

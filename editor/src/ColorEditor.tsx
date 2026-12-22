@@ -29,6 +29,7 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
   const affected = themes.filter((t) => t.entries.some((e) => sameTarget(e, entry)));
   const override = { file: `${theme.name}/metadata.json`, path: ['colors', entry.label] };
   const isOverride = sameTarget(entry, override);
+  const isNew = entry.scope !== undefined;
   const { first, others } = shorten(entry.label);
   const description = describeEntry(entry);
 
@@ -44,7 +45,7 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
         <div className="related" role="group" aria-label="Colors of the selected element">
           {related.map((e) => (
             <button key={e.id} aria-pressed={e === entry} onClick={() => onSwitch(e)}>
-              <Swatch color={colorOf(e)} /> {e.label}
+              {e.scope === undefined ? <Swatch color={colorOf(e)} /> : <Icon name="add" />} <ChoiceLabel label={e.label} />
             </button>
           ))}
         </div>
@@ -60,10 +61,10 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
         </div>
       </div>
 
+      {isNew && <p className="muted hint"><Icon name="info" /> Not in {theme.name} yet. Choose a color to add it.</p>}
       <dl>
-        <dt>Affects</dt>
-        <dd>{affected.map((t) => t.name).join(', ')}</dd>
-        <dt>Defined in</dt>
+        {!isNew && <><dt>Affects</dt><dd>{affected.map((t) => t.name).join(', ')}</dd></>}
+        <dt>{isNew ? 'Added to' : 'Defined in'}</dt>
         <dd><code>src/{entry.file}</code></dd>
         {scopes.length > 0 && <><dt>Token</dt><dd><Disclosure summary={scopes.at(-1)!}>{scopes.join(' › ')}</Disclosure></dd></>}
         {others.length > 0 && <><dt>Rule</dt><dd><Disclosure summary={`${others.length + 1} scopes`}>{entry.label}</Disclosure></dd></>}
@@ -74,6 +75,11 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
         : !isPreviewed && <p className="muted hint"><Icon name="info" /> Not visible in this preview.</p>}
     </div>
   );
+}
+
+function ChoiceLabel({ label }: { label: string }) {
+  const { first, others } = shorten(label);
+  return <>{first}{others.length > 0 && <small className="muted">+{others.length}</small>}</>;
 }
 
 const Disclosure = ({ summary, children }: { summary: string; children: string }) => (

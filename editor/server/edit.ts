@@ -5,7 +5,7 @@ import { isHexColor } from '../../scripts/lib/themes.mjs';
 import { readState, type Target, type Theme } from './state.ts';
 
 export interface Edit extends Target {
-  /** New color, or `null` to remove a per-theme override. */
+  /** New color, or `null` to remove a per-theme override or an added syntax rule. */
   value: string | null;
   /** Color the client believes is in the file (`null` if absent), so that newer changes are never overwritten. */
   expected: string | null;
@@ -25,6 +25,11 @@ export function applyEdit(root: string, input: unknown): void {
   const { themes, problems } = readState(root);
   if (problems.length) throw new EditError(409, 'Fix the errors in src/ before editing colors.');
 
+  if (edit.scope !== undefined && (edit.expected === null || edit.value === null)) {
+    addOrRemoveRule(root, themes, edit);
+    return;
+  }
+
   const override = isOverride(themes, edit);
   if (!override && !themes.some((t) => t.entries.some((e) => sameTarget(e, edit)))) {
     throw new EditError(400, `Not an editable color: ${edit.file} ${edit.path.join(' > ')}`);
@@ -34,7 +39,7 @@ export function applyEdit(root: string, input: unknown): void {
   const file = path.join(root, 'src', edit.file);
   const text = fs.readFileSync(file, 'utf8');
   if (valueAt(text, edit.path) !== edit.expected) {
-    throw new EditError(409, `${edit.file} changed on disk. The latest colors have been loaded.`);
+    throw changedOnDisk(edit.file);
   }
 
   let next = setValue(text, edit.path, edit.value ?? undefined);
@@ -43,14 +48,38 @@ export function applyEdit(root: string, input: unknown): void {
 }
 
 function parseEdit(input: unknown): Edit {
-  const { file, path, value, expected } = (input ?? {}) as Partial<Edit>;
+  const { file, path, scope, value, expected } = (input ?? {}) as Partial<Edit>;
   const validPath = Array.isArray(path) && path.every((p) => typeof p === 'string' || typeof p === 'number');
   if (typeof file !== 'string' || !validPath || (expected !== null && typeof expected !== 'string')) {
     throw new EditError(400, 'Malformed edit.');
   }
+  if (scope !== undefined && (typeof scope !== 'string' || !/^[\w+-]+(\.[\w+-]+)*$/.test(scope))) {
+    throw new EditError(400, `Invalid scope: ${scope}`);
+  }
   if (value !== null && !isHexColor(value)) throw new EditError(400, `Invalid color: ${value}`);
-  return { file, path, value: value as string | null, expected };
+  return { file, path, scope, value: value as string | null, expected };
 }
+
+/** Adds a syntax rule for one scope at the end of a theme, or removes it again. */
+function addOrRemoveRule(root: string, themes: Theme[], { scope, value, ...edit }: Edit) {
+  const file = path.join(root, 'src', edit.file);
+  const theme = themes.find((t) => t.newRule.file === edit.file);
+  if (!theme) throw new EditError(400, `Not a theme file: ${edit.file}`);
+
+  const text = fs.readFileSync(file, 'utf8');
+  if (value !== null) {
+    if (!sameTarget(theme.newRule, edit)) throw changedOnDisk(edit.file);
+    fs.writeFileSync(file, appendRule(text, { scope, settings: { foreground: value } }));
+  } else {
+    const rules = ruleNodes(text);
+    const last = rules.at(-1);
+    const isSame = last && JSON.stringify(jsonc.getNodeValue(last)) === JSON.stringify({ scope, settings: { foreground: edit.expected } });
+    if (!isSame || rules.length - 1 !== edit.path[1]) throw changedOnDisk(edit.file);
+    fs.writeFileSync(file, removeLastRule(text));
+  }
+}
+
+const changedOnDisk = (file: string) => new EditError(409, `${file} changed on disk. The latest colors have been loaded.`);
 
 /** Any UI color can be overridden in a theme's metadata.json, even if it is not there yet. */
 function isOverride(themes: Theme[], { file, path: [section, key, ...rest] }: Target) {
@@ -65,7 +94,37 @@ function valueAt(text: string, jsonPath: jsonc.JSONPath): unknown {
   return (root && jsonc.findNodeAtLocation(root, jsonPath)?.value) ?? null;
 }
 
-function setValue(text: string, jsonPath: jsonc.JSONPath, value: string | undefined) {
+function ruleNodes(text: string): jsonc.Node[] {
+  const root = jsonc.parseTree(text, [], { allowTrailingComma: true });
+  return (root && jsonc.findNodeAtLocation(root, ['tokenColors'])?.children) ?? [];
+}
+
+const endOf = (node: jsonc.Node) => node.offset + node.length;
+
+// jsonc.modify reformats the previous item and drops its comment when it changes the end of an array, so the next two
+// only touch the text of the last rule and the comma before it.
+
+function appendRule(text: string, rule: object) {
+  const last = ruleNodes(text).at(-1);
+  if (!last) return setValue(text, ['tokenColors'], [rule]);
+
+  const array = last.parent!;
+  const between = text.slice(endOf(last), endOf(array) - 1);
+  const hasComma = jsonc.stripComments(between).includes(',');
+  const kept = between.trimEnd();
+  const added = JSON.stringify(rule, null, 2).replaceAll('\n', '\n    ');
+  return `${text.slice(0, endOf(last))}${hasComma ? '' : ','}${kept}\n    ${added}${between.slice(kept.length)}${text.slice(endOf(array) - 1)}`;
+}
+
+function removeLastRule(text: string) {
+  const [previous, last] = ruleNodes(text).slice(-2);
+  if (!last) return setValue(text, ['tokenColors'], []);
+
+  const between = text.slice(endOf(previous), last.offset).trimEnd();
+  return text.slice(0, endOf(previous)) + (between.startsWith(',') ? between.slice(1) : between) + text.slice(endOf(last));
+}
+
+function setValue(text: string, jsonPath: jsonc.JSONPath, value: unknown) {
   const formattingOptions = { insertSpaces: true, tabSize: 2, eol: '\n' };
   return jsonc.applyEdits(text, jsonc.modify(text, jsonPath, value, { formattingOptions }));
 }

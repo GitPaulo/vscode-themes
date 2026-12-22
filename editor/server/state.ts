@@ -6,6 +6,8 @@ import { loadThemes, type Origin, type ResolvedTheme, type TokenRule } from '../
 export interface Target {
   file: string;
   path: (string | number)[];
+  /** Set for a syntax rule that is not in the file yet: the scope it will color. */
+  scope?: string;
 }
 
 /** One editable color of a theme, together with where it is defined. */
@@ -21,6 +23,8 @@ export interface Theme {
   label: string;
   tokenColors: TokenRule[];
   entries: Entry[];
+  /** Where the next syntax rule of this theme goes. */
+  newRule: Target;
 }
 
 export interface Sample {
@@ -49,10 +53,10 @@ export function readState(root: string): EditorState {
 
 function toTheme({ name, label, colors, tokenColors, semanticTokenColors, origins }: ResolvedTheme, root: string): Theme {
   const entries: Entry[] = [];
+  const relative = (file: string) => path.relative(path.join(root, 'src'), file).split(path.sep).join('/');
   const add = (kind: Entry['kind'], key: string | number, label: string, value: unknown, origin: Origin, ...subPath: string[]) => {
     if (typeof value !== 'string') return;
-    const file = path.relative(path.join(root, 'src'), origin.file).split(path.sep).join('/');
-    entries.push({ id: `${kind}:${key}`, kind, label, value, file, path: [...origin.path, ...subPath] });
+    entries.push({ id: `${kind}:${key}`, kind, label, value, file: relative(origin.file), path: [...origin.path, ...subPath] });
   };
 
   tokenColors.forEach((rule, i) => {
@@ -67,7 +71,9 @@ function toTheme({ name, label, colors, tokenColors, semanticTokenColors, origin
   for (const [key, value] of Object.entries(colors)) {
     add('ui', key, key, value, origins.colors[key]);
   }
-  return { name, label, tokenColors, entries };
+  const file = `${name}/syntax.json`;
+  const count = origins.tokenColors.filter((o) => relative(o.file) === file).length;
+  return { name, label, tokenColors, entries, newRule: { file, path: ['tokenColors', count, 'settings', 'foreground'] } };
 }
 
 function readSamples(dir: string): Sample[] {

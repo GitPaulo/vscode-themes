@@ -19,3 +19,16 @@ test('the demo changes and undoes a color in every theme that shares it', async 
   assert.deepEqual(colors('ui:tab.border'), before);
   assert.deepEqual(original, readState(ROOT));
 });
+
+test('the demo adds and removes a syntax rule', async () => {
+  const original = readState(ROOT);
+  const store = createStore(createDemoApi(async () => original));
+  await store.refresh();
+  const target = { ...original.themes[0].newRule, scope: 'keyword.other' };
+  await store.save(target, '#123456');
+  const added = store.getSnapshot().state!.themes[0];
+  assert.deepEqual(added.tokenColors.at(-1), { scope: 'keyword.other', settings: { foreground: '#123456' } });
+  assert.equal(added.newRule.path[1], Number(target.path[1]) + 1);
+  await store.undo();
+  assert.deepEqual(store.getSnapshot().state, original);
+});

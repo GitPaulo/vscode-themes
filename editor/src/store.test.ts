@@ -16,7 +16,7 @@ async function setup() {
     samples: [],
     problems: [],
     themes: [{
-      name: 't', label: 't', tokenColors: [],
+      name: 't', label: 't', tokenColors: [], newRule: { file: 't.json', path: [] },
       entries: Object.entries(colors).map(([key, value]) => ({ id: key, kind: 'ui', label: key, file: 'a.json', path: ['colors', key], value })),
     }],
   });

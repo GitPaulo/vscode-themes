@@ -3,7 +3,7 @@ import type { Entry } from '../server/state.ts';
 import { CodePreview } from './CodePreview.tsx';
 import { ColorEditor } from './ColorEditor.tsx';
 import { ColorList } from './ColorList.tsx';
-import { cssVariable } from './colors.ts';
+import { cssVariable, newRuleId, tokenChoices } from './colors.ts';
 import { Icon, Select } from './controls.tsx';
 import { highlight, languageOf, markerRules, type Token } from './highlight.ts';
 import { anchorOf, type Box } from './placement.ts';
@@ -17,6 +17,8 @@ interface Selection {
   ids: string[];
   activeId: string;
   scopes: string[];
+  /** Offers a rule for this scope, which the theme does not have yet. */
+  newScope?: string;
   anchor: Box;
 }
 
@@ -41,15 +43,25 @@ export function App({ store, isDemo }: Props) {
   const sample = state?.samples.find((s) => s.name === sampleName) ?? state?.samples[0];
   const markers = useMemo(() => theme && markerRules(theme.tokenColors), [theme]);
   const lines = useHighlighted(sample?.name, sample?.code, markers);
-  const active = theme?.entries.find((e) => e.id === selection?.activeId);
+  const newEntry = useMemo<Entry | undefined>(() => {
+    if (!theme || !selection?.newScope) return undefined;
+    const current = theme.entries.find((e) => e.id !== newRuleId(theme) && selection.ids.includes(e.id));
+    return { ...theme.newRule, id: newRuleId(theme), kind: 'syntax', label: selection.newScope, scope: selection.newScope, value: current?.value ?? '#ffffff' };
+  }, [theme, selection]);
+  const findEntry = (id?: string) => theme?.entries.find((e) => e.id === id) ?? (newEntry?.id === id ? newEntry : undefined);
+  const active = findEntry(selection?.activeId);
 
   useUndoShortcuts(store);
 
   useEffect(() => {
-    if (!active) return;
+    // Whatever was clicked in the code is visible, even if its new color is still being applied.
+    if (!active || selection?.scopes.length) {
+      setIsPreviewed(true);
+      return;
+    }
     const users = preview.current?.querySelectorAll(`[data-ids~="${CSS.escape(active.id)}"]`) ?? [];
     setIsPreviewed([...users].some((element) => element.checkVisibility()));
-  }, [active, lines]);
+  }, [active, selection, lines]);
 
   const close = useCallback((reason: 'escape' | 'outside') => {
     setSelection(null);
@@ -69,10 +81,12 @@ export function App({ store, isDemo }: Props) {
 
   function selectElement(target: Element, point?: { clientX: number; clientY: number }) {
     const element = target.closest<HTMLElement>('[data-ids]');
-    const ids = element?.dataset.ids?.split(' ') ?? [];
-    if (!element || !ids.length) return;
+    const currentIds = element?.dataset.ids?.split(' ') ?? [];
+    if (!theme || !element || !currentIds.length) return;
+    const scopes = element.dataset.scopes?.split(' ') ?? [];
+    const { ids, newScope } = scopes.length ? tokenChoices(theme, currentIds[0], scopes) : { ids: currentIds };
     trigger.current = element;
-    setSelection({ ids, activeId: ids[0], scopes: element.dataset.scopes?.split(' ') ?? [], anchor: anchorOf(element, point) });
+    setSelection({ ids, activeId: ids[0], scopes, newScope, anchor: anchorOf(element, point) });
   }
 
   function selectEntry(entry: Entry, row: HTMLElement) {
@@ -143,7 +157,9 @@ export function App({ store, isDemo }: Props) {
             onClick={(e) => selectElement(e.target as Element, e)}
             onKeyDown={navigateTokens}
           >
-            {active && <Locate id={active.id} />}
+            {active && (active === newEntry
+              ? <Locate attribute="data-scopes" value={selection!.scopes.at(-1)!} />
+              : <Locate attribute="data-ids" value={active.id} />)}
             <WorkbenchPreview fileName={sample.name} fileNames={state.samples.map((s) => s.name)}>
               <CodePreview key={sample.name} lines={lines} />
             </WorkbenchPreview>
@@ -160,7 +176,7 @@ export function App({ store, isDemo }: Props) {
             themes={state.themes}
             theme={theme}
             entry={active}
-            related={selection.ids.flatMap((id) => theme.entries.find((e) => e.id === id) ?? [])}
+            related={selection.ids.flatMap((id) => findEntry(id) ?? [])}
             scopes={selection.scopes}
             isPreviewed={isPreviewed}
             disabled={state.problems.length > 0}

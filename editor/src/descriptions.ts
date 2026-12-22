@@ -34,7 +34,7 @@ const SCOPES: Record<string, string> = {
   'keyword.operator': 'Operators, such as + and =.',
   'keyword.operator.expression': 'Operators written as words, such as typeof.',
   'keyword.operator.new': 'The new operator.',
-  'keyword.other.unit': 'Units after numbers, such as px.',
+  'keyword.other.unit': 'Letters that belong to a number, such as px or 0x.',
   markup: 'Formatted text in Markdown and similar files.',
   'markup.bold': 'Bold text in Markdown.',
   'markup.changed': 'Changed lines in diffs.',

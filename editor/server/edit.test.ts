@@ -99,6 +99,40 @@ test('removing an override that has no shared color can be undone', () => {
   assert.equal(read('parent/metadata.json'), metadata);
 });
 
+test('adds a syntax rule for one scope, and removing it restores the file', () => {
+  for (const theme of ['parent', 'child']) {
+    const before = read(`${theme}/syntax.json`);
+    const { newRule } = readState(root).themes.find((t) => t.name === theme)!;
+    const target = { ...newRule, scope: 'constant.numeric.hexadecimal' };
+    applyEdit(root, { ...target, value: '#123456', expected: null });
+
+    const added = readState(root).themes.find((t) => t.name === theme)!;
+    assert.deepEqual(added.tokenColors.at(-1), { scope: 'constant.numeric.hexadecimal', settings: { foreground: '#123456' } });
+    assert.equal(added.entries.find((e) => e.label === 'constant.numeric.hexadecimal')!.value, '#123456');
+    rejects({ ...target, value: '#654321', expected: null }, 409);
+    rejects({ ...target, scope: 'other', value: null, expected: '#123456' }, 409);
+
+    applyEdit(root, { ...target, value: '#654321', expected: '#123456' });
+    applyEdit(root, { ...target, value: null, expected: '#654321' });
+    assert.equal(read(`${theme}/syntax.json`), before);
+  }
+  rejects({ ...readState(root).themes[0].newRule, scope: 'a, b"', value: '#123456', expected: null }, 400);
+  rejects({ file: '../package.json', path: ['tokenColors', 0, 'settings', 'foreground'], scope: 'a', value: '#123456', expected: null }, 400);
+});
+
+test('adds the first syntax rule to an empty theme', () => {
+  for (const text of ['{}\n', '{ "tokenColors": [] }\n', '{ "tokenColors": [{ "scope": "a", "settings": {} }, /* , */ ] }\n']) {
+    fs.writeFileSync(path.join(root, 'src/child/syntax.json'), text);
+    const { newRule } = readState(root).themes.find((t) => t.name === 'child')!;
+    applyEdit(root, { ...newRule, scope: 'string', value: '#123456', expected: null });
+    const { problems, themes } = readState(root);
+    assert.deepEqual(problems, []);
+    assert.deepEqual(themes.find((t) => t.name === 'child')!.tokenColors.at(-1), { scope: 'string', settings: { foreground: '#123456' } });
+    applyEdit(root, { ...newRule, scope: 'string', value: null, expected: '#123456' });
+    assert.deepEqual(readState(root).problems, []);
+  }
+});
+
 test('tolerates empty sections', () => {
   fs.writeFileSync(path.join(root, 'src/parent/metadata.json'), '{ "colors": null }');
   assert.deepEqual(readState(root).problems, []);
