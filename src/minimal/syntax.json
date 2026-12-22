@@ -38,7 +38,7 @@
         "keyword.control.anchor.regexp"
       ],
       "settings": {
-        "foreground": "#d8d6a0"
+        "foreground": "#cdc168"
       }
     },
     {
@@ -58,7 +58,7 @@
         "variable.language.nil"
       ],
       "settings": {
-        "foreground": "#8BB4D8"
+        "foreground": "#ffffff"
       }
     },
     {
@@ -230,6 +230,12 @@
       "settings": {
         "foreground": "#ff6464",
         "fontStyle": "underline"
+      }
+    },
+    {
+      "scope": "constant.other.rune",
+      "settings": {
+        "foreground": "#cdc168"
       }
     }
   ]

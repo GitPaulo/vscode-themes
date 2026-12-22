@@ -95,12 +95,6 @@
       "settings": {
         "foreground": "#8BB4D8"
       }
-    },
-    {
-      "scope": "keyword.package",
-      "settings": {
-        "foreground": "#9c9797"
-      }
     }
   ]
 }
