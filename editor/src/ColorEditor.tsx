@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HexAlphaColorPicker } from 'react-colorful';
 import type { Entry, Theme } from '../server/state.ts';
 import { sameTarget } from '../server/target.ts';
-import { isPlainRule, shorten } from './colors.ts';
+import { hasHue, isPlainRule, labelFor, shorten } from './colors.ts';
 import { Icon, Swatch } from './controls.tsx';
 import { describeEntry } from './descriptions.ts';
 import type { Store } from './store.ts';
@@ -12,8 +12,10 @@ interface Props {
   themes: Theme[];
   theme: Theme;
   entry: Entry;
-  /** What can be edited for the clicked element, including `entry`. */
+  /** What can be edited for the clicked element, including `entry`. For a token, most specific first. */
   choices: Entry[];
+  /** For a token, the choice that colors it. */
+  applied?: Entry;
   /** TextMate scopes of the clicked token. */
   scopes: string[];
   isPreviewed: boolean;
@@ -21,16 +23,21 @@ interface Props {
   /** Overrides are about files, so they are only offered where files can be saved. */
   canOverride: boolean;
   colorOf: (entry: Entry) => string;
-  onSwitch: (entry: Entry) => void;
+  /** `undefined` goes back to the choice that applies. */
+  onSwitch: (entry?: Entry) => void;
   onClose: () => void;
 }
 
-export function ColorEditor({ store, themes, theme, entry, choices, scopes, isPreviewed, disabled, canOverride, colorOf, onSwitch, onClose }: Props) {
+export function ColorEditor({ store, themes, theme, entry, choices, applied, scopes, isPreviewed, disabled, canOverride, colorOf, onSwitch, onClose }: Props) {
   const color = colorOf(entry);
   const affected = themes.filter((t) => t.entries.some((e) => sameTarget(e, entry)));
   const override = { file: `${theme.name}/metadata.json`, path: ['colors', entry.label] };
   const isOverride = sameTarget(entry, override);
-  const { first, others } = shorten(entry.label);
+  const [isOverriding, setIsOverriding] = useState(false);
+  const [isHueFocused, setIsHueFocused] = useState(false);
+  // Until a new override is saved, `entry` is still the color that all themes share.
+  const target = isOverriding ? override : entry;
+  const { first, others } = shorten(labelFor(entry, scopes));
   const description = describeEntry(entry);
   /** Stays the same while a rule is being added. */
   const identity = `${theme.name} ${entry.rule ?? entry.id}`;
@@ -44,33 +51,46 @@ export function ColorEditor({ store, themes, theme, entry, choices, scopes, isPr
       {description && <p className="description">{description}</p>}
 
       {choices.length > 1 && (
-        <div className="related" role="group" aria-label="Colors of the selected element">
+        <div className={applied ? 'related hierarchy' : 'related'} role="group" aria-label={applied ? 'Rules for this token, most specific first' : 'Colors of the selected element'}>
           {choices.map((e) => (
             <button key={e.id} aria-pressed={e === entry} onClick={() => onSwitch(e)}>
-              {e.isNew ? <Icon name="add" /> : <Swatch color={colorOf(e)} />} <ChoiceLabel label={e.label} />
+              {e.isNew ? <Icon name="add" /> : <Swatch color={colorOf(e)} />} <ChoiceLabel label={labelFor(e, scopes)} />
+              {applied && <small className="muted origin">{[!e.file.startsWith(`${theme.name}/`) && e.file.split('/')[0], e === applied && 'In use'].filter(Boolean).join(' · ')}</small>}
             </button>
           ))}
         </div>
       )}
 
       <div className="controls" inert={disabled}>
-        <HexAlphaColorPicker key={identity} color={color} onChange={(value) => store.change(entry, value)} />
+        <div
+          onFocus={(e) => setIsHueFocused(!!e.target.closest('.react-colorful__hue'))}
+          onBlur={() => setIsHueFocused(false)}
+        >
+          <HexAlphaColorPicker key={identity} color={color} onChange={(value) => store.change(target, value)} />
+        </div>
+        {isHueFocused && !hasHue(color) && (
+          <p role="alert" className="muted hint"><Icon name="info" /> White, grey and black have no hue, so nothing changed. Now pick a shade in the large area.</p>
+        )}
         <div className="actions">
           <HexInput
             key={identity}
             color={color}
             isNew={!!entry.isNew}
-            onSubmit={(value) => { store.change(entry, value); store.flush(); }}
+            onSubmit={(value) => { store.change(target, value); store.flush(); }}
             onAbandon={(text) => store.reportError(`${first} was not changed, because “${text}” is not a color.`)}
           />
           {canOverride && entry.kind === 'ui' && (isOverride
             ? <button onClick={() => store.save(override, null)}><Icon name="trash" /> Remove override</button>
-            : <button onClick={() => store.save(override, color)}><Icon name="add" /> Override in {theme.name}</button>)}
+            : <button onClick={() => {
+              setIsOverriding(true);
+              void store.save(override, color).then(() => setIsOverriding(false));
+            }}><Icon name="add" /> Override in {theme.name}</button>)}
           {isPlainRule(theme, entry) && (
             <button onClick={(e) => {
               // This button goes away with the rule, so keep the keyboard focus in the dialog.
               e.currentTarget.closest<HTMLElement>('[role=dialog]')?.focus();
               void store.save(entry, null);
+              onSwitch();
             }}><Icon name="trash" /> Remove rule</button>
           )}
         </div>
@@ -94,7 +114,7 @@ export function ColorEditor({ store, themes, theme, entry, choices, scopes, isPr
 
 function ChoiceLabel({ label }: { label: string }) {
   const { first, others } = shorten(label);
-  return <>{first}{others.length > 0 && <small className="muted">+{others.length}</small>}</>;
+  return <><span>{first}</span>{others.length > 0 && <small className="muted">+{others.length}</small>}</>;
 }
 
 const Disclosure = ({ summary, children }: { summary: string; children: string }) => (

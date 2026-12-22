@@ -16,7 +16,7 @@ src/
 
 There are two ways to see changes live, and they work together:
 
-- **In the browser:** `npm run editor`. Hover over anything to see what it is, or click it to change its color. The right file is saved for you. If the theme has no rule for exactly what you clicked, choosing a color adds one, and the broader rule that colors it now is one click away. **Remove rule** goes back to the broader one. **History** lists your changes since you opened the page; click one to go back or forward to it. With the keyboard, focus the code, move with the left and right arrow keys, and press Enter.
+- **In the browser:** `npm run editor`. Hover over anything to see what it is, or click it to change its color. The right file is saved for you. For code, it lists every rule that could apply, from the most specific to the broadest, and opens the one in use. If the theme has no rule for exactly what you clicked, choose the one with a **+** and pick a color to add it. **Remove rule** goes back to the broader one. **History** lists your changes since you opened the page; click one to go back or forward to it. With the keyboard, focus the code, move with the left and right arrow keys, and press Enter.
 - **In VS Code:** press <kbd>F5</kbd>. This is the only way to check semantic colors, which need a language server.
 
 Every push to `main` publishes the editor to [GitHub Pages](https://gitpaulo.github.io/vscode-themes/) as a demo that cannot save.
@@ -43,6 +43,9 @@ To build on another theme, set `"extends": "<theme>"` in `metadata.json`. Changi
 | `npm run watch` | Build on every change |
 | `npm run dev` | Package and install into your VS Code |
 | `npm run package` | Package `dist/*.vsix` |
+
+The install script hides VS Code's untraced `DEP0169` warning from its bundled
+CLI. Other diagnostics and installation failures still surface.
 | `npm test -w editor` | Test the editor |
 | `npm run build -w editor` | Build the demo in `editor/dist/` |
 | `npm run check -w editor` | Type check the editor |

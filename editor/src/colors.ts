@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { TokenRule } from '../../scripts/lib/themes.mjs';
 import type { Entry, Theme } from '../server/state.ts';
+import { findTarget } from '../server/target.ts';
 
 /** CSS variable that holds the color of an entry, e.g. `ui:tab.border` becomes `--ui-tab-border`. */
 export const cssVariable = (id: string) => `--${id.replace(/[^\w-]/g, '-')}`;
@@ -70,21 +71,44 @@ export function matchingRules(rules: TokenRule[], scopes: string[]): number[] {
 const selectorsOf = (rule: TokenRule) => [rule.scope ?? []].flat().flatMap((s) => s.split(',')).map((s) => s.trim()).filter(Boolean);
 
 /**
- * The colors to offer for a clicked token: a rule for exactly its scope, which may not exist yet, and the color that
- * applies without that rule. `initial` is the index of the best match for what was clicked.
+ * Every color that could apply to a clicked token, most specific first. `applied` is the index of the one that does.
+ * If the theme has no rule for exactly this token, the first choice is to add one.
  */
-export function tokenChoices(theme: Theme, scopes: string[]): { choices: Entry[]; initial: number } {
+export function tokenChoices(theme: Theme, scopes: string[]): { choices: Entry[]; applied: number } {
   const byId = (id: string) => theme.entries.find((e) => e.id === id) ?? [];
-  const matching = [...matchingRules(theme.tokenColors, scopes).map((i) => `syntax:${i}`), 'ui:editor.foreground'].flatMap(byId);
-  const [current, fallback] = matching;
+  const existing = [...matchingRules(theme.tokenColors, scopes).map((i) => `syntax:${i}`), 'ui:editor.foreground'].flatMap(byId);
+  const [current] = existing;
   const scope = ownScope(scopes);
-  if (!current || !scope) return { choices: matching.slice(0, 1), initial: 0 };
+  const names = scope ? [scope, scopes.at(-1)!] : [];
+  if (!current || names.includes(current.rule!)) return { choices: existing, applied: 0 };
 
-  const names = [scope, scopes.at(-1)!];
-  if (current.kind === 'syntax' && names.includes(current.rule!)) return { choices: fallback ? [current, fallback] : [current], initial: 0 };
+  // A rule for the scope in every language can lose to an existing one for this language. Then offer one for this language too.
+  const index = theme.tokenColors.length;
+  const wins = (name: string) => matchingRules([...theme.tokenColors, { scope: name, settings: { foreground: current.value } }], scopes)[0] === index;
+  const name = names.find(wins);
+  if (!name) return { choices: existing, applied: 0 };
+  const own: Entry = { ...theme.newRule, id: `syntax:${index}`, kind: 'syntax', label: name, rule: name, value: current.value, isNew: true };
+  return { choices: [own, ...existing], applied: 1 };
+}
 
-  const own: Entry = { ...theme.newRule, id: `syntax:${theme.tokenColors.length}`, kind: 'syntax', label: scope, rule: scope, value: current.value, isNew: true };
-  return { choices: [own, current], initial: current.rule?.split(', ').some((name) => names.includes(name)) ? 1 : 0 };
+/** The label of an entry, starting with whichever of its scopes matches a token, because that decides its precedence. */
+export function labelFor(entry: Entry, scopes: string[]): string {
+  const selectors = entry.rule?.split(', ') ?? [];
+  const [best] = matchingRules(selectors.map((scope) => ({ scope, settings: { foreground: entry.value } })), scopes);
+  return best === undefined ? entry.label : [selectors[best], ...selectors.toSpliced(best, 1)].join(', ');
+}
+
+/** Finds an entry again after a change, which can move a rule within its file, or a UI color to another file. */
+export function findEntry(entries: Entry[], entry: Entry): Entry | undefined {
+  return entry.kind === 'syntax' ? findTarget(entries, entry) : entries.find((e) => e.id === entry.id);
+}
+
+/** Whether a color has a hue. White, black and grey do not, so changing only their hue has no effect. */
+export function hasHue(color: string) {
+  const digits = color.slice(1);
+  const size = digits.length < 6 ? 1 : 2;
+  const [red, green, blue] = [0, 1, 2].map((i) => digits.slice(i * size, (i + 1) * size).toLowerCase());
+  return red !== green || green !== blue;
 }
 
 /** Whether an entry is a rule with nothing but one scope and a color, so that removing it loses nothing else. */

@@ -241,6 +241,12 @@ main {
 
 .related { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .related button { min-height: 1.75rem; font-size: var(--text-small); }
+.hierarchy { flex-direction: column; flex-wrap: nowrap; max-height: 9.5rem; overflow: auto; }
+.hierarchy button { flex: none; text-align: left; }
+.hierarchy button:not([aria-pressed='true']) { border-color: transparent; }
+.hierarchy button:focus-visible { outline-offset: -2px; }
+.hierarchy button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hierarchy .origin { flex: none; margin-left: auto; }
 
 .controls { display: grid; gap: var(--space-4); padding-top: var(--space-1); }
 .controls[inert] { opacity: 0.5; }

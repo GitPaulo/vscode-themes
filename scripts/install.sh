@@ -48,7 +48,22 @@ fi
 for cli in "${clis[@]}"; do
   echo "Installing $(basename "$vsix") with $cli"
   # --force replaces an installed copy even when the version is the same or older.
-  "$cli" --install-extension "$vsix" --force
+  # Filter only VS Code's untraced url.parse() deprecation from stderr.
+  {
+    "$cli" --install-extension "$vsix" --force 2>&1 >&3 3>&- |
+      awk '
+        warning {
+          if ($0 ~ /^    at /) print warning
+          warning = ""
+          if ($0 ~ /^\(Use `[^`]+ --trace-deprecation \.\.\.` to show where the warning was created\)$/) next
+        }
+        /^\(node:[0-9]+\) \[DEP0169\] DeprecationWarning: `url\.parse\(\)` behavior is not standardized/ {
+          warning = $0
+          next
+        }
+        { print }
+      ' >&2
+  } 3>&1
 done
 
 echo "Done. Already-open VS Code windows may need 'Developer: Reload Window' to pick up the update."

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import type { Entry } from '../server/state.ts';
-import { findTarget, sameTarget, type Target } from '../server/target.ts';
+import { sameTarget } from '../server/target.ts';
 import { CodePreview } from './CodePreview.tsx';
 import { ColorEditor } from './ColorEditor.tsx';
 import { ColorList } from './ColorList.tsx';
-import { cssVariable, tokenChoices } from './colors.ts';
+import { cssVariable, findEntry, tokenChoices } from './colors.ts';
 import { Icon, Select } from './controls.tsx';
 import { History } from './History.tsx';
 import { highlight, languageOf, markerRules, type Token } from './highlight.ts';
@@ -20,9 +20,9 @@ interface Selection {
   /** Entries used by the clicked element, if it is not a token. */
   ids: string[];
   /** The clicked row of the color list, if it is that. */
-  row?: Target;
-  /** Which of the choices is open in the color editor. */
-  index: number;
+  row?: Entry;
+  /** The choice that was picked in the color editor. Until then, it shows the one that applies. */
+  chosen?: Entry;
   anchor: Box;
 }
 
@@ -49,13 +49,13 @@ export function App({ store, isDemo }: Props) {
   const sample = state?.samples.find((s) => s.name === sampleName) ?? state?.samples[0];
   const markers = useMemo(() => theme && markerRules(theme.tokenColors), [theme]);
   const lines = useHighlighted(sample?.name, sample?.code, markers);
-  const choices = useMemo<Entry[]>(() => {
-    if (!theme || !selection) return [];
-    if (selection.scopes.length) return tokenChoices(theme, selection.scopes).choices;
-    if (selection.row) return [findTarget(theme.entries, selection.row) ?? []].flat();
-    return selection.ids.flatMap((id) => theme.entries.find((e) => e.id === id) ?? []);
+  const { choices, applied } = useMemo<{ choices: Entry[]; applied: number }>(() => {
+    if (!theme || !selection) return { choices: [], applied: 0 };
+    if (selection.scopes.length) return tokenChoices(theme, selection.scopes);
+    if (selection.row) return { choices: [findEntry(theme.entries, selection.row) ?? []].flat(), applied: 0 };
+    return { choices: selection.ids.flatMap((id) => theme.entries.find((e) => e.id === id) ?? []), applied: 0 };
   }, [theme, selection]);
-  const active = selection ? choices[selection.index] : undefined;
+  const active = (selection?.chosen && findEntry(choices, selection.chosen)) ?? choices[applied];
 
   useUndoShortcuts(store);
 
@@ -96,16 +96,15 @@ export function App({ store, isDemo }: Props) {
     const element = target.closest<HTMLElement>('[data-ids]');
     if (!theme || !element) return;
     const scopes = element.dataset.scopes?.split(' ') ?? [];
-    const index = scopes.length ? tokenChoices(theme, scopes).initial : 0;
     trigger.current = element;
     setHistoryAnchor(null);
-    setSelection({ scopes, ids: element.dataset.ids?.split(' ') ?? [], index, anchor: anchorOf(element, point) });
+    setSelection({ scopes, ids: element.dataset.ids?.split(' ') ?? [], anchor: anchorOf(element, point) });
   }
 
   function selectEntry(entry: Entry, row: HTMLElement) {
     trigger.current = row;
     setHistoryAnchor(null);
-    setSelection({ scopes: [], ids: [], row: entry, index: 0, anchor: row.getBoundingClientRect() });
+    setSelection({ scopes: [], ids: [], row: entry, anchor: row.getBoundingClientRect() });
   }
 
   function toggleHistory(button: HTMLElement) {
@@ -204,12 +203,13 @@ export function App({ store, isDemo }: Props) {
             theme={theme}
             entry={active}
             choices={choices}
+            applied={selection.scopes.length ? choices[applied] : undefined}
             scopes={selection.scopes}
             isPreviewed={isPreviewed}
             disabled={state.problems.length > 0}
             canOverride={!isDemo}
             colorOf={colorOf}
-            onSwitch={(e) => setSelection({ ...selection, index: choices.indexOf(e) })}
+            onSwitch={(chosen) => setSelection({ ...selection, chosen })}
             onClose={() => close('escape')}
           />
         </Popover>

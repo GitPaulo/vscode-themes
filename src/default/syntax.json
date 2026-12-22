@@ -33,7 +33,7 @@
         "support.type.primitive"
       ],
       "settings": {
-        "foreground": "#b9b3c5"
+        "foreground": "#a399b7"
       }
     },
     {
@@ -154,12 +154,6 @@
       "scope": "keyword.operator.negation.regexp",
       "settings": {
         "foreground": "#cdc168"
-      }
-    },
-    {
-      "scope": "keyword.control",
-      "settings": {
-        "foreground": "#9d97a9"
       }
     }
   ]
