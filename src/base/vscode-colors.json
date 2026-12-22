@@ -6,7 +6,7 @@
   "colors": {
     "activityBar.activeBackground": "#3c3c3e",
     "activityBar.activeBorder": "#222222",
-    "activityBar.background": "#3c3c3e",
+    "activityBar.background": "#222222",
     "activityBar.foreground": "#e7e7e7",
     "activityBar.inactiveForeground": "#e7e7e799",
     "activityBarBadge.background": "#bf4040",
