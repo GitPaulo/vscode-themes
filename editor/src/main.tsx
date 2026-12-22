@@ -25,7 +25,7 @@ const fileApi: Api = {
 };
 
 const isDemo = import.meta.env.PROD;
-const store = createStore(isDemo ? createDemoApi(() => request('./state.json')) : fileApi);
+const store = createStore(isDemo ? createDemoApi(async () => (await import('virtual:theme-state')).default) : fileApi);
 
 void store.refresh();
 import.meta.hot?.on('themes:changed', () => void store.refresh());

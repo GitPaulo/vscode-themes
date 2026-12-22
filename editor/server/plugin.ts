@@ -5,17 +5,22 @@ import { ROOT } from '../../scripts/lib/themes.mjs';
 import { applyEdit, EditError } from './edit.ts';
 import { readState } from './state.ts';
 
+const STATE_MODULE = 'virtual:theme-state';
+
 /**
  * Serves the theme sources to the UI, writes edits back, and announces changes made elsewhere.
- * A build has no server, so it gets a copy of the theme sources instead.
+ * A build has no server, so it can import a copy of the theme sources instead. As a module, the copy gets a new file
+ * name whenever it changes, so browsers never combine it with a cached version of the code.
  */
 export function themeFiles(root = ROOT): Plugin {
   return {
     name: 'theme-files',
-    generateBundle() {
+    resolveId: (id) => (id === STATE_MODULE ? `\0${STATE_MODULE}` : undefined),
+    load(id) {
+      if (id !== `\0${STATE_MODULE}`) return;
       const state = readState(root);
       if (state.problems.length) this.error(state.problems.join('\n'));
-      this.emitFile({ type: 'asset', fileName: 'state.json', source: JSON.stringify(state) });
+      return `export default JSON.parse(${JSON.stringify(JSON.stringify(state))})`;
     },
     configureServer(server) {
       const watched = ['src', 'test_files', 'package.json'].map((p) => path.join(root, p));
