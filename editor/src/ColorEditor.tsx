@@ -17,12 +17,14 @@ interface Props {
   scopes: string[];
   isPreviewed: boolean;
   disabled: boolean;
+  /** Overrides are about files, so they are only offered where files can be saved. */
+  canOverride: boolean;
   colorOf: (entry: Entry) => string;
   onSwitch: (entry: Entry) => void;
   onClose: () => void;
 }
 
-export function ColorEditor({ store, themes, theme, entry, related, scopes, isPreviewed, disabled, colorOf, onSwitch, onClose }: Props) {
+export function ColorEditor({ store, themes, theme, entry, related, scopes, isPreviewed, disabled, canOverride, colorOf, onSwitch, onClose }: Props) {
   const color = colorOf(entry);
   const affected = themes.filter((t) => t.entries.some((e) => sameTarget(e, entry)));
   const override = { file: `${theme.name}/metadata.json`, path: ['colors', entry.label] };
@@ -52,7 +54,7 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
         <HexAlphaColorPicker key={entry.id} color={color} onChange={(value) => store.change(entry, value)} />
         <div className="actions">
           <HexInput key={entry.id} color={color} onSubmit={(value) => { store.change(entry, value); store.flush(); }} />
-          {entry.kind === 'ui' && (isOverride
+          {canOverride && entry.kind === 'ui' && (isOverride
             ? <button onClick={() => store.save(override, null)}><Icon name="trash" /> Remove override</button>
             : <button onClick={() => store.save(override, color)}><Icon name="add" /> Override in {theme.name}</button>)}
         </div>

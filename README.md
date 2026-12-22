@@ -30,4 +30,8 @@ For Codespaces, install the themes in a VS Code profile from outside the codespa
 
 ## Development
 
-`npm install`, then `npm run editor` to change colors in the browser. See [DEVELOPMENT.md](DEVELOPMENT.md) for the rest.
+[Try the themes in your browser](https://gitpaulo.github.io/vscode-themes/), where you can change any color without saving it.
+
+To edit them for real, run `npm install`, then `npm run editor`. See [DEVELOPMENT.md](DEVELOPMENT.md) for the rest.
+
+The editor uses Microsoft's [Codicons](https://github.com/microsoft/vscode-codicons) (CC BY 4.0) and [theme color reference](https://code.visualstudio.com/api/references/theme-color) (CC BY 3.0 US).

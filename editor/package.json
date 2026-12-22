@@ -7,7 +7,8 @@
     "check": "tsc",
     "test": "node --test \"{server,src}/**/*.test.ts\"",
     "update-descriptions": "node scripts/update-ui-descriptions.mjs",
-    "coverage": "node scripts/sample-coverage.mjs"
+    "coverage": "node scripts/sample-coverage.mjs",
+    "build": "vite build"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

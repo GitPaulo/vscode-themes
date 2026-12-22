@@ -2,7 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { EditorState } from '../server/state.ts';
 import { App } from './App.tsx';
-import { createStore } from './store.ts';
+import { createDemoApi } from './demoApi.ts';
+import { createStore, type Api } from './store.ts';
 import './styles.css';
 
 async function request(url: string, init?: RequestInit): Promise<EditorState> {
@@ -12,7 +13,8 @@ async function request(url: string, init?: RequestInit): Promise<EditorState> {
   return body;
 }
 
-const store = createStore({
+/** Reads and writes the files in `src/`, through the development server. */
+const fileApi: Api = {
   load: () => request('/api/state'),
   edit: (edit) => request('/api/edit', {
     method: 'POST',
@@ -20,7 +22,10 @@ const store = createStore({
     body: JSON.stringify(edit),
     keepalive: true,
   }),
-});
+};
+
+const isDemo = import.meta.env.PROD;
+const store = createStore(isDemo ? createDemoApi(() => request('./state.json')) : fileApi);
 
 void store.refresh();
 import.meta.hot?.on('themes:changed', () => void store.refresh());
@@ -28,6 +33,6 @@ window.addEventListener('pagehide', store.flush);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App store={store} />
+    <App store={store} isDemo={isDemo} />
   </StrictMode>,
 );

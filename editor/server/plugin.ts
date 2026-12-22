@@ -5,11 +5,18 @@ import { ROOT } from '../../scripts/lib/themes.mjs';
 import { applyEdit, EditError } from './edit.ts';
 import { readState } from './state.ts';
 
-/** Serves the theme sources to the UI, writes edits back, and announces changes made elsewhere. */
+/**
+ * Serves the theme sources to the UI, writes edits back, and announces changes made elsewhere.
+ * A build has no server, so it gets a copy of the theme sources instead.
+ */
 export function themeFiles(root = ROOT): Plugin {
   return {
     name: 'theme-files',
-    apply: 'serve',
+    generateBundle() {
+      const state = readState(root);
+      if (state.problems.length) this.error(state.problems.join('\n'));
+      this.emitFile({ type: 'asset', fileName: 'state.json', source: JSON.stringify(state) });
+    },
     configureServer(server) {
       const watched = ['src', 'test_files', 'package.json'].map((p) => path.join(root, p));
       let timer: NodeJS.Timeout;

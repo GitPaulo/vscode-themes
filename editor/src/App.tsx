@@ -20,7 +20,13 @@ interface Selection {
   anchor: Box;
 }
 
-export function App({ store }: { store: Store }) {
+interface Props {
+  store: Store;
+  /** Whether this is the published site, which cannot save. */
+  isDemo: boolean;
+}
+
+export function App({ store, isDemo }: Props) {
   const { state, draft, error, canUndo, canRedo } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [themeName, setThemeName] = useState('default');
   const [sampleName, setSampleName] = useState('ts.ts');
@@ -106,8 +112,9 @@ export function App({ store }: { store: Store }) {
           <button aria-disabled={!canUndo} onClick={store.undo}><Icon name="discard" /> Undo</button>
           <button aria-disabled={!canRedo} onClick={store.redo}><Icon name="redo" /> Redo</button>
         </div>
+        {isDemo && <span className="muted">Demo: changes are not saved. <a href="https://github.com/GitPaulo/vscode-themes">View on GitHub</a></span>}
         <span role="status" className="muted">
-          {draft ? <><Icon name="sync" /> Saving…</> : (canUndo || canRedo) && !error && <><Icon name="check" /> Saved</>}
+          {!isDemo && (draft ? <><Icon name="sync" /> Saving…</> : (canUndo || canRedo) && !error && <><Icon name="check" /> Saved</>)}
         </span>
       </header>
 
@@ -157,6 +164,7 @@ export function App({ store }: { store: Store }) {
             scopes={selection.scopes}
             isPreviewed={isPreviewed}
             disabled={state.problems.length > 0}
+            canOverride={!isDemo}
             colorOf={colorOf}
             onSwitch={(e) => setSelection({ ...selection, activeId: e.id })}
             onClose={() => close('escape')}

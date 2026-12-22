@@ -31,6 +31,7 @@ jobs:
         run: |
           npm run check -w editor
           npm test -w editor
+          npm run build -w editor
       # vsce runs `vscode:prepublish`, which builds and validates the themes.
       - name: Package VSIX
         run: npm run package

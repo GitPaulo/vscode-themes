@@ -19,6 +19,8 @@ There are two ways to see changes live, and they work together:
 - **In the browser:** `npm run editor`. Hover over anything to see what it is, or click it to change its color. The right file is saved for you. With the keyboard, focus the code, move with the left and right arrow keys, and press Enter.
 - **In VS Code:** press <kbd>F5</kbd>. This is the only way to check semantic colors, which need a language server.
 
+Every push to `main` publishes the editor to [GitHub Pages](https://gitpaulo.github.io/vscode-themes/) as a demo that cannot save.
+
 ## Add a theme
 
 1. Create `src/<theme>/` with the two files above.
@@ -42,6 +44,7 @@ To build on another theme, set `"extends": "<theme>"` in `metadata.json`. Changi
 | `npm run dev` | Package and install into your VS Code |
 | `npm run package` | Package `dist/*.vsix` |
 | `npm test -w editor` | Test the editor |
+| `npm run build -w editor` | Build the demo in `editor/dist/` |
 | `npm run check -w editor` | Type check the editor |
 | `npm run coverage -w editor` | Show how much syntax the samples cover |
 | `npm run update-descriptions -w editor` | Refresh UI color descriptions from the [VS Code reference](https://code.visualstudio.com/api/references/theme-color) (CC BY 3.0 US) |
