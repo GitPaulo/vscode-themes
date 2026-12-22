@@ -12,11 +12,13 @@ export interface Snapshot {
   /** A color being changed that is shown in the preview but may not be saved yet. */
   draft: { target: Target; value: string } | null;
   error: string | null;
-  canUndo: boolean;
-  canRedo: boolean;
+  /** Saved changes since the page was opened, oldest first. */
+  history: readonly Change[];
+  /** How many of them apply. The ones after that were undone. */
+  position: number;
 }
 
-interface Change {
+export interface Change {
   target: Target;
   before: string | null;
   after: string | null;
@@ -25,16 +27,16 @@ interface Change {
 export type Store = ReturnType<typeof createStore>;
 
 export function createStore(api: Api, saveDelay = 250) {
-  let snapshot: Snapshot = { state: null, draft: null, error: null, canUndo: false, canRedo: false };
+  let snapshot: Snapshot = { state: null, draft: null, error: null, history: [], position: 0 };
   const listeners = new Set<() => void>();
-  const undoStack: Change[] = [];
-  const redoStack: Change[] = [];
+  let history: readonly Change[] = [];
+  let position = 0;
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   // Requests run one at a time so that each edit sees the result of the previous one.
   let queue = Promise.resolve();
 
   function update(patch: Partial<Snapshot>) {
-    snapshot = { ...snapshot, ...patch, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0 };
+    snapshot = { ...snapshot, ...patch, history, position };
     listeners.forEach((listener) => listener());
   }
 
@@ -82,8 +84,8 @@ export function createStore(api: Api, saveDelay = 250) {
       if (before !== value) {
         const saved = before === null ? atTheEnd(target) : target;
         await submit(saved, value, before);
-        undoStack.push({ target: saved, before, after: value });
-        redoStack.length = 0;
+        history = [...history.slice(0, position), { target: saved, before, after: value }];
+        position = history.length;
       }
       const { draft } = snapshot;
       const isSaved = draft && sameTarget(draft.target, target) && draft.value === value;
@@ -109,20 +111,35 @@ export function createStore(api: Api, saveDelay = 250) {
     if (snapshot.draft) void save(snapshot.draft.target, snapshot.draft.value);
   }
 
-  function step(from: Change[], to: Change[], value: 'before' | 'after', expected: 'before' | 'after') {
+  /**
+   * Undoes or redoes changes until the chosen one is the latest that applies, or none if it is `null`. The choice is
+   * made when its turn comes, because saving a pending color first can change the history.
+   */
+  function travel(choose: () => Change | null | undefined) {
     flush();
     return enqueue(async () => {
-      const change = from.at(-1);
-      if (!change) return;
-      if (savedValue(change.target) !== change[expected]) {
-        from.pop();
-        throw new Error(`Skipped one step, because its color in ${change.target.file} was changed elsewhere.`);
+      const goal = choose();
+      let skipped = 0;
+      while (goal !== undefined) {
+        const end = goal ? history.indexOf(goal) + 1 : 0;
+        if (end === position || (goal && end === 0)) break;
+        const isUndo = end < position;
+        const index = isUndo ? position - 1 : position;
+        const { target, before, after } = history[index];
+        const [from, to] = isUndo ? [after, before] : [before, after];
+        if (savedValue(target) === from) {
+          // Only move once it succeeded, so that it can be retried.
+          await submit(target, to, from);
+          position = isUndo ? index : index + 1;
+        } else {
+          history = history.toSpliced(index, 1);
+          if (isUndo) position = index;
+          skipped++;
+        }
+        update({});
       }
-      // Only move the step once it succeeded, so that it can be retried.
-      await submit(change.target, change[value], change[expected]);
-      from.pop();
-      to.push(change);
-      update({});
+      if (skipped === 1) throw new Error('Skipped one change, because its color was changed elsewhere.');
+      if (skipped) throw new Error(`Skipped ${skipped} changes, because their colors were changed elsewhere.`);
     });
   }
 
@@ -136,8 +153,10 @@ export function createStore(api: Api, saveDelay = 250) {
     save,
     change,
     flush,
-    undo: () => step(undoStack, redoStack, 'before', 'after'),
-    redo: () => step(redoStack, undoStack, 'after', 'before'),
+    undo: () => travel(() => (position > 0 ? (history[position - 2] ?? null) : undefined)),
+    redo: () => travel(() => history[position]),
+    /** Goes back or forward to right after a change, or to before all of them. */
+    goTo: (change: Change | null) => travel(() => change),
     reportError: (error: string) => update({ error }),
     dismissError: () => update({ error: null }),
   };

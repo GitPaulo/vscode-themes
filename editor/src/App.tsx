@@ -6,8 +6,9 @@ import { ColorEditor } from './ColorEditor.tsx';
 import { ColorList } from './ColorList.tsx';
 import { cssVariable, tokenChoices } from './colors.ts';
 import { Icon, Select } from './controls.tsx';
+import { History } from './History.tsx';
 import { highlight, languageOf, markerRules, type Token } from './highlight.ts';
-import { anchorOf, type Box } from './placement.ts';
+import { anchorOf, placeBelow, type Box } from './placement.ts';
 import { Popover } from './Popover.tsx';
 import type { Store } from './store.ts';
 import { Locate, Tooltip } from './Tooltip.tsx';
@@ -32,14 +33,16 @@ interface Props {
 }
 
 export function App({ store, isDemo }: Props) {
-  const { state, draft, error, canUndo, canRedo } = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const { state, draft, error, history, position } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [themeName, setThemeName] = useState('default');
   const [sampleName, setSampleName] = useState('go.go');
   const [selection, setSelection] = useState<Selection | null>(null);
+  /** Where the history is open. Never at the same time as the color editor. */
+  const [historyAnchor, setHistoryAnchor] = useState<Box | null>(null);
   const [isPreviewed, setIsPreviewed] = useState(true);
   const main = useRef<HTMLElement>(null);
   const preview = useRef<HTMLElement>(null);
-  /** Gets focus back when the color editor closes. */
+  /** Gets focus back when the color editor or history closes. */
   const trigger = useRef<HTMLElement>(null);
 
   const theme = state?.themes.find((t) => t.name === themeName) ?? state?.themes[0];
@@ -68,6 +71,7 @@ export function App({ store, isDemo }: Props) {
 
   const close = useCallback((reason: 'escape' | 'outside') => {
     setSelection(null);
+    setHistoryAnchor(null);
     if (reason === 'escape') trigger.current?.focus({ preventScroll: true });
   }, []);
 
@@ -94,12 +98,20 @@ export function App({ store, isDemo }: Props) {
     const scopes = element.dataset.scopes?.split(' ') ?? [];
     const index = scopes.length ? tokenChoices(theme, scopes).initial : 0;
     trigger.current = element;
+    setHistoryAnchor(null);
     setSelection({ scopes, ids: element.dataset.ids?.split(' ') ?? [], index, anchor: anchorOf(element, point) });
   }
 
   function selectEntry(entry: Entry, row: HTMLElement) {
     trigger.current = row;
+    setHistoryAnchor(null);
     setSelection({ scopes: [], ids: [], row: entry, index: 0, anchor: row.getBoundingClientRect() });
+  }
+
+  function toggleHistory(button: HTMLElement) {
+    trigger.current = button;
+    setSelection(null);
+    setHistoryAnchor(historyAnchor ? null : button.getBoundingClientRect());
   }
 
   /** Keyboard alternative to clicking a token: arrow keys move through the code, Enter opens the color. */
@@ -131,12 +143,13 @@ export function App({ store, isDemo }: Props) {
         </Select></label>
         {/* aria-disabled rather than disabled, so that using up the history does not drop keyboard focus. */}
         <div className="group">
-          <button aria-disabled={!canUndo} onClick={store.undo}><Icon name="discard" /> Undo</button>
-          <button aria-disabled={!canRedo} onClick={store.redo}><Icon name="redo" /> Redo</button>
+          <button aria-disabled={position === 0} onClick={store.undo}><Icon name="discard" /> Undo</button>
+          <button aria-disabled={position === history.length} onClick={store.redo}><Icon name="redo" /> Redo</button>
+          <button aria-haspopup="dialog" aria-expanded={!!historyAnchor} onClick={(e) => toggleHistory(e.currentTarget)}><Icon name="history" /> History</button>
         </div>
         {isDemo && <span className="muted">Demo: changes are not saved. <a href="https://github.com/GitPaulo/vscode-themes">View on GitHub</a></span>}
         <span role="status" className="muted">
-          {!isDemo && (draft ? <><Icon name="sync" /> Saving…</> : (canUndo || canRedo) && !error && <><Icon name="check" /> Saved</>)}
+          {!isDemo && (draft ? <><Icon name="sync" /> Saving…</> : history.length > 0 && !error && <><Icon name="check" /> Saved</>)}
         </span>
       </header>
 
@@ -175,6 +188,12 @@ export function App({ store, isDemo }: Props) {
           <ColorList theme={theme} activeId={active?.id} colorOf={colorOf} onSelect={selectEntry} />
           {!active && <Tooltip theme={theme} colorOf={colorOf} />}
         </main>
+      )}
+
+      {historyAnchor && (
+        <Popover label="History" anchor={historyAnchor} place={placeBelow} onClose={close}>
+          <History changes={history} position={position} onSelect={store.goTo} onClose={() => close('escape')} />
+        </Popover>
       )}
 
       {theme && selection && active && (

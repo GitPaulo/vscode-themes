@@ -77,19 +77,19 @@ test('undo and redo step through saved changes, including a pending one', async 
   assert.equal(colors.a, '#001');
   await store.undo();
   assert.equal(colors.a, '#000');
-  assert.equal(store.getSnapshot().canUndo, false);
+  assert.equal(store.getSnapshot().position, 0);
   await store.redo();
   assert.equal(colors.a, '#001');
   await store.save(B, '#222');
-  assert.equal(store.getSnapshot().canRedo, false);
+  assert.equal(store.getSnapshot().history.length, 2);
 });
 
 test('a rejected edit reports the error and shows the color on disk', async () => {
   const { store, colors } = await setup();
   colors.a = '#fff';
   await store.save(A, '#001');
-  const { error, draft, state, canUndo } = store.getSnapshot();
-  assert.deepEqual([error, draft, state?.themes[0].entries[0].value, canUndo], ['#001 was not saved. changed on disk', null, '#fff', false]);
+  const { error, draft, state, history } = store.getSnapshot();
+  assert.deepEqual([error, draft, state?.themes[0].entries[0].value, history], ['#001 was not saved. changed on disk', null, '#fff', []]);
 });
 
 test('undo can be retried after a temporary failure', async () => {
@@ -97,7 +97,7 @@ test('undo can be retried after a temporary failure', async () => {
   await store.save(A, '#001');
   backend.isDown = true;
   await store.undo();
-  assert.equal(store.getSnapshot().canUndo, true);
+  assert.equal(store.getSnapshot().position, 1);
   backend.isDown = false;
   await store.undo();
   assert.equal(colors.a, '#000');
@@ -113,6 +113,44 @@ test('undo skips a color that was changed elsewhere, so that it does not block e
   assert.match(store.getSnapshot().error!, /changed elsewhere/);
   await store.undo();
   assert.deepEqual(colors, { a: '#fff', b: '#111' });
+});
+
+test('going to a change undoes or redoes everything in between', async () => {
+  const { store, colors } = await setup();
+  await store.save(A, '#001');
+  await store.save(B, '#222');
+  await store.save(A, '#003');
+  const { history } = store.getSnapshot();
+  await store.goTo(history[0]);
+  assert.deepEqual([colors, store.getSnapshot().position], [{ a: '#001', b: '#111' }, 1]);
+  await store.goTo(null);
+  assert.deepEqual([colors, store.getSnapshot().position], [{ a: '#000', b: '#111' }, 0]);
+  await store.goTo(history[2]);
+  assert.deepEqual([colors, store.getSnapshot().position], [{ a: '#003', b: '#222' }, 3]);
+  assert.equal(store.getSnapshot().history, history);
+});
+
+test('going to a change skips colors that were changed elsewhere', async () => {
+  const { store, colors } = await setup();
+  await store.save(B, '#222');
+  await store.save(A, '#001');
+  await store.save(A, '#002');
+  colors.a = '#fff';
+  await store.refresh();
+  await store.goTo(null);
+  const { error, history, position } = store.getSnapshot();
+  assert.match(error!, /Skipped 2 changes/);
+  assert.deepEqual([colors, history.length, position], [{ a: '#fff', b: '#111' }, 1, 0]);
+});
+
+test('going to an undone change does nothing if saving a pending color discards it', async () => {
+  const { store, colors } = await setup();
+  await store.save(A, '#001');
+  const [undone] = store.getSnapshot().history;
+  await store.undo();
+  store.change(B, '#222');
+  await store.goTo(undone);
+  assert.deepEqual([colors, store.getSnapshot().history.length], [{ a: '#000', b: '#222' }, 1]);
 });
 
 test('a failed save does not discard a newer color', async () => {

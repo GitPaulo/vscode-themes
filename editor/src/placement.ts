@@ -51,6 +51,8 @@ function placeOutside(sides: readonly ('above' | 'below' | 'left' | 'right')[]):
 
 /** For code and the workbench, where the rest of the line should stay readable. */
 export const placeAbove = placeOutside(['above', 'below', 'right', 'left']);
+/** For menus that open from a button. */
+export const placeBelow = placeOutside(['below', 'above', 'right', 'left']);
 /** For sidebars, whose other rows should stay readable. */
 export const placeAside = placeOutside(['left', 'right', 'below', 'above']);
 

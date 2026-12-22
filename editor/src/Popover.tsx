@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { placeBeside, type Box } from './placement.ts';
+import { placeBeside, type Box, type Place } from './placement.ts';
 import { useFloating } from './useFloating.ts';
 
 /** Clicking these either picks another color or is useful while a color is open. */
@@ -9,13 +9,14 @@ interface Props {
   label: string;
   /** Screen area to open next to. A new object moves focus into the popover. */
   anchor: Box;
+  place?: Place;
   onClose: (reason: 'escape' | 'outside') => void;
   children: ReactNode;
 }
 
 /** A non-modal dialog that opens next to whatever was clicked. */
-export function Popover({ label, anchor, onClose, children }: Props) {
-  const { ref, style } = useFloating(anchor, placeBeside);
+export function Popover({ label, anchor, place = placeBeside, onClose, children }: Props) {
+  const { ref, style } = useFloating(anchor, place);
 
   useEffect(() => ref.current?.focus({ preventScroll: true }), [anchor, ref]);
 
