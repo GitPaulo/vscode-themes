@@ -164,6 +164,66 @@
         "foreground": "#ea6962",
         "fontStyle": "underline"
       }
+    },
+    {
+      "scope": "keyword.other.unit.hexadecimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.octal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.binary",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.exponent.decimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.operator.plus.exponent.decimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.exponent.hexadecimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.operator.minus.exponent.hexadecimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.operator.minus.exponent.decimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.operator.plus.exponent.hexadecimal",
+      "settings": {
+        "foreground": "#7daea3"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.imaginary",
+      "settings": {
+        "foreground": "#7daea3"
+      }
     }
   ],
   "semanticTokenColors": {
