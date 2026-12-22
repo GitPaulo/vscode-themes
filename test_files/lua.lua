@@ -1,122 +1,65 @@
--- Single line comment
---[[
-Multi-line
-comment
-]]
---[==[
-Long bracketed comment with custom level
-]==]
+#!/usr/bin/env lua
+--[[ Tracks a small
+inventory. ]]
+-- @param name documented with LDoc
+--[==[ Levels let comments contain ]] ]==]
 
-local PI = 3.14159
-local tbl = { key = "value", num = 42 }
+--- Documentation comments describe types.
+---@class Item: Base
+---@field name string The name
+---@alias Level "low" | "high"
+---@generic T: table
+---@param items T[] The items
+---@async
+---@return integer total, string? message
+local M <const>, handle <close> = {}, nil
 
--- Global function with string formatting
-function greet(name)
-  print(("Hello, %s!"):format(name))
+-- Literals: every number and string form.
+local numbers = { 42, 3.14, 6.02e+23, 1e-9, .5, 0xFF, 0x1.8p-2, 0XA }
+local strings = { "tab\t quote\" \065 \x41 \u{1F600} \z
+  joined", 'single \' \n', [[raw \n string]], [==[
+nested ]] string]==] }
+local values = { nil, true, false, key = "value", ["quoted key"] = 1, [10] = 2; "last" }
+
+Shelf = setmetatable({}, { __index = M, __call = function(self, ...) return self:new(...) end })
+
+function Shelf.new(class, name, ...)
+  local rest, count = { ... }, select("#", ...)
+  return setmetatable({ name = name, items = rest, count = count }, { __index = class })
 end
 
--- Numeric for loop with conditional
-for i = 1, 5 do
-  local cond = (i % 2 == 0) and true or false
-  if cond then
-    greet("Lua")
+function Shelf:total(scale)
+  local sum = 0
+  for index, item in ipairs(self.items) do sum = sum + item * (scale or 1) end
+  return sum, #self.items
+end
+
+local function classify(value)
+  if type(value) == "number" and value >= 0 or value == nil then
+    return "number"
+  elseif not value or value ~= value then
+    return "nothing"
   else
-    -- no-op
+    error(("Unknown: %s %5.2f"):format(tostring(value), 1.5), 2)
   end
 end
 
--- Local recursive function
-local function factorial(n)
-  if n <= 1 then return 1 end
-  return n * factorial(n - 1)
-end
-print("factorial(5):", factorial(5))
-
--- Variadic function & closures
-local function sum(...)
-  local s = 0
-  for _, v in ipairs{...} do s = s + v end
-  return s
-end
-print("sum(1,2,3):", sum(1,2,3))
-
--- Upvalue/closure example
-local function make_counter()
-  local count = 0
-  return function()
-    count = count + 1
-    return count
-  end
-end
-local counter = make_counter()
-print("counter:", counter(), counter())
-
--- Metatable with __index and __add
-local Vector = {}
-Vector.__index = Vector
-function Vector.new(x,y)
-  return setmetatable({x=x,y=y}, Vector)
-end
-function Vector.__add(a,b)
-  return Vector.new(a.x+b.x, a.y+b.y)
-end
-function Vector:len()
-  return math.sqrt(self.x^2 + self.y^2)
+for i = 10, 1, -2 do
+  if i % 2 == 0 then goto continue end
+  if i < 5 then break end
+  ::continue::
 end
 
-local v1, v2 = Vector.new(1,2), Vector.new(3,4)
-local v3 = v1 + v2
-print(("Vector len: %.2f"):format(v3:len()))
+local bits = (6 & 3) | (8 ~ ~1) << 2 >> 1
+local result = -bits ^ 2 * 3 / 4 // 5 + 6 - 7 .. "text" .. #strings
+while bits > 0 do bits = bits - 1 end
+repeat local done = bits <= 0 until done
 
--- Custom iterator
-local function squares(n)
-  local i = 0
-  return function()
-    i = i + 1
-    if i <= n then return i, i*i end
-  end
-end
-for i, sq in squares(5) do
-  print(("square(%d)=%d"):format(i, sq))
-end
+local producer = coroutine.wrap(function() coroutine.yield(1) end)
+local ok, message = pcall(classify, {})
+print(ok, message, producer(), math.max(1, math.huge), string.rep("-", 3), table.concat({ 1, 2 }, ","))
+io.write(os.date("%Y"), utf8.char(72), _VERSION, _G.name or "", "\n")
+print "call without parentheses"
+require("string"); assert(load("return 1"))(); collectgarbage()
 
--- Coroutine example
-local co = coroutine.create(function()
-  for i = 1, 3 do
-    coroutine.yield(i * 10)
-  end
-  return "done"
-end)
-while true do
-  local ok, val = coroutine.resume(co)
-  if not ok or val == nil then break end
-  print("coroutine yielded:", val)
-end
-
--- Error handling with pcall/xpcall
-local function risky(n)
-  assert(n > 0, "n must be positive")
-  return n * 2
-end
-local ok, res = pcall(risky, -1)
-if not ok then
-  print("Caught error:", res)
-end
-
--- Table iteration
-for k, v in pairs(tbl) do
-  print(("tbl[%s]=%s"):format(k, tostring(v)))
-end
-
--- String patterns
-local str = "one two three"
-for w in str:gmatch("%w+") do
-  print("word:", w)
-end
-
--- Bit operations (if bit32 exists)
-if bit32 then
-  print("bit32 band:", bit32.band(0xF0, 0x0F))
-end
-
-print("Script finished.")
+return M

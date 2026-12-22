@@ -1,4 +1,4 @@
-import { bundledLanguages, createHighlighter, type BundledLanguage, type Highlighter } from 'shiki';
+import { bundledLanguages, createHighlighter, guessEmbeddedLanguages, type BundledLanguage, type Highlighter } from 'shiki';
 import type { TokenRule } from '../../scripts/lib/themes.mjs';
 
 export interface Token {
@@ -8,6 +8,7 @@ export interface Token {
   italic: boolean;
   bold: boolean;
   underline: boolean;
+  strikethrough: boolean;
   scopes: string[];
 }
 
@@ -43,7 +44,7 @@ const loadedThemes = new Map<string, Promise<string>>();
 
 export async function highlight(code: string, lang: BundledLanguage | 'text', markers: string): Promise<Token[][]> {
   const shiki = await (highlighter ??= createHighlighter({ themes: [], langs: [] }));
-  await shiki.loadLanguage(lang);
+  await shiki.loadLanguage(lang, ...embeddedLanguages(code, lang));
 
   let loading = loadedThemes.get(markers);
   if (!loading) {
@@ -60,6 +61,7 @@ export async function highlight(code: string, lang: BundledLanguage | 'text', ma
       italic: (fontStyle & 1) !== 0,
       bold: (fontStyle & 2) !== 0,
       underline: (fontStyle & 4) !== 0,
+      strikethrough: (fontStyle & 8) !== 0,
     };
     const parts = explanation ?? [{ content, scopes: [] }];
     return parts.map((part) => ({ ...style, text: part.content, scopes: part.scopes.map((s) => s.scopeName) }));
@@ -74,4 +76,9 @@ async function loadMarkerTheme(shiki: Highlighter, name: string, markers: string
     tokenColors: JSON.parse(markers),
   });
   return name;
+}
+
+/** Shiki does not load these by itself, and would leave front matter and code blocks without colors. */
+function embeddedLanguages(code: string, lang: BundledLanguage | 'text') {
+  return guessEmbeddedLanguages(code, lang).filter((name): name is BundledLanguage => name in bundledLanguages);
 }

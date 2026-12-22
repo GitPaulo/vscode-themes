@@ -1,0 +1,69 @@
+%YAML 1.2
+%TAG !shop! tag:example.com,2026:
+--- # Tracks a small inventory.
+name: inventory
+"double quoted": "tab\t quote\" \x41 \u00e9 \U0001F600 \
+  continued"
+'single quoted': 'it''s raw \n'
+plain text: words with spaces # and a comment
+? complex key
+: complex value
+? [a, b]
+: - sequence key
+
+# Every kind of scalar.
+integers: [42, -7, +1, 0o17, 0xFF, 1_000]
+floats: [3.14, -0.5, 6.02e+23, .5, .inf, -.Inf, .NaN]
+booleans: [true, false, True, FALSE]
+legacy: [yes, no, on, off]
+nulls: [null, ~, Null]
+empty:
+default: =
+dates: [2026-01-01, 2026-01-01T10:00:00Z, 2026-01-01 10:00:00.5 -05:00]
+version: 1.4.0
+url: https://example.com/a?b=c#d
+
+literal: |
+  Keeps line breaks
+    and indentation.
+stripped: |-
+  No final break
+kept: >2+
+    Folded, with breaks kept
+
+folded: >
+  Folds lines
+  into one.
+
+defaults: &defaults
+  retries: 3
+  tags: &tags [small, blue]
+production:
+  <<: *defaults
+  tags: *tags
+  debug: false
+merged:
+  <<: [*defaults, { retries: 5 }]
+
+items:
+  - id: 1
+    name: box
+  - { id: 2, name: "bag", 'nested': { deep: [1, [2, 3]] } }
+  - - nested
+    - sequence
+  - plain
+
+tags:
+  text: !!str 42
+  number: !!int "42"
+  data: !!binary |
+    aGVsbG8=
+  set: !!set { a, b }
+  local: !item { name: box }
+  named: !shop!item box
+  verbatim: !<tag:example.com,2026:item> box
+  anchored: &id !!map { a: 1 }
+...
+---
+second: document
+...

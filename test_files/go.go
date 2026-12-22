@@ -1,161 +1,159 @@
-// Package comment demonstrating documentation style
+//go:build !windows
+
+// Package main tracks a small inventory.
 package main
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
-	"reflect"
-	"runtime"
-	"strings"
+	. "math"
+	str "strings"
 	"sync"
-	"time"
+	_ "time/tzdata"
+	"unsafe"
 )
 
-/*
-Multi-line comment block
-covering multiple lines
-*/
-
-// Simple struct with methods
-type Point struct {
-	X, Y float64
-}
-
-// Interface with embedded method
-type Shape interface {
-	Area() float64
-	Perimeter() float64
-}
-
-// Circle struct demonstrating interface implementation
-type Circle struct {
-	Center Point
-	Radius float64
-}
-
-func (c Circle) Area() float64      { return math.Pi * c.Radius * c.Radius }
-func (c Circle) Perimeter() float64 { return 2 * math.Pi * c.Radius }
-
-// Generic add function with type set constraint
-func add[T int | float64](a, b T) T { return a + b }
-
-// Constants and iota usage
+/* Literals: every number, rune and string form. */
 const (
-	Pi      = 3.14159
-	Version = "1.0.0"
-	_       = iota
-	Monday  = iota
-	Tuesday
+	decimal, octal, legacy = 1_000, 0o17, 017
+	hex, binary            = 0xFF_FF, 0b1010
+	float, exponent        = 3.14, 6.02e+23
+	small, hexFloat        = 1e-9, 0x1.8p-2
+	bigHex                 = 0x1p+4
+	imaginary              = 2.5i
+	letter, newline        = 'a', '\n'
+	escapes                = "tab\t quote\" hex\x41 octal\101 unicode\u00e9 \U0001F600"
+	raw                    = `raw \n string`
 )
 
-// init runs before main
-func init() {
-	fmt.Println("init called:", time.Now().Format(time.RFC3339))
+type Level uint8
+
+const (
+	Low Level = iota
+	High
+	_
+)
+
+// Number is a type set; ~ includes derived types.
+type Number interface {
+	~int | ~int64 | ~float64
 }
 
-// demonstrate channels and goroutines
-func worker(id int, jobs <-chan int, results chan<- int, wg *sync.WaitGroup) {
-	defer wg.Done()
-	for j := range jobs {
-		time.Sleep(50 * time.Millisecond)
-		results <- j * 2
+type (
+	ID                        = string
+	Pair[K comparable, V any] struct {
+		Key   K `json:"key" db:"id"`
+		Value V
 	}
-}
-
-// function returning error
-func riskyOperation(flag bool) (string, error) {
-	if !flag {
-		return "", errors.New("operation failed")
+	Stock interface {
+		fmt.Stringer
+		Count() (total int, err error)
 	}
-	return "success", nil
+	Shelf struct {
+		*sync.RWMutex
+		Items       map[ID]*Item
+		small, big  [4]byte
+		grid        [][]rune
+		in          <-chan int
+		out         chan<- error
+		hook        func(name string, args ...any) bool
+		kinds       struct{ a, b complex128 }
+		size, total uintptr
+	}
+	Item struct {
+		Name  string
+		Price float32
+		Tags  []string
+	}
+)
+
+var ErrEmpty = errors.New("empty shelf")
+var u8, u16, u32, u64, i8, i16, i32 = uint8(1), uint16(2), uint32(3), uint64(4), int8(5), int16(6), int32(7)
+
+func (s *Shelf) Count() (total int, err error) {
+	s.RLock()
+	defer s.RUnlock()
+	if s == nil || len(s.Items) == 0 {
+		return 0, fmt.Errorf("count %q at %5.2f%%: %w", "shelf", 0.5, ErrEmpty)
+	}
+	return len(s.Items), nil
 }
 
-func reflectType(v any) {
-	t := reflect.TypeOf(v)
-	fmt.Printf("Type: %s, Kind: %s\n", t.Name(), t.Kind())
+func (Item) String() string { return "item" }
+
+func Sum[T Number](values ...T) (sum T) {
+	for _, v := range values {
+		sum += v
+	}
+	return
 }
 
-// demonstrate context with cancellation
-func contextDemo() {
-	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	defer cancel()
-
-	select {
-	case <-time.After(200 * time.Millisecond):
-		fmt.Println("missed deadline")
-	case <-ctx.Done():
-		fmt.Println("context cancelled:", ctx.Err())
+func classify(value any) (label string) {
+	switch v := value.(type) {
+	case nil:
+		label = "nothing"
+	case int, *Item:
+		label = fmt.Sprintf("%T %[1]v %+d", v, 1)
+	default:
+		panic("unknown")
+	}
+	switch n := len(label); {
+	case n > 3 && n <= 9, n != 5:
+		fallthrough
+	default:
+		return label
 	}
 }
 
 func main() {
-	// Variables and short declarations
-	var num int64 = 42
-	str := "hello"
-	arr := []string{"a", "b"}
-	m := map[string]int{"key": 1}
-
-	p := Point{X: 1.5, Y: 2.5}
-	fmt.Printf("Point: %v, Now: %v\n", p, time.Now())
-	fmt.Println("Generic add:", add(1, 2), add(1.5, 2.5))
-
-	// Interfaces and methods
-	c := Circle{Center: p, Radius: 3}
-	var s Shape = c
-	fmt.Printf("Area: %.2f, Perimeter: %.2f\n", s.Area(), s.Perimeter())
-
-	// Map and slice iteration
-	for k, v := range m {
-		fmt.Printf("map[%s]=%d\n", k, v)
-	}
-	for i, v := range arr {
-		fmt.Printf("arr[%d]=%s\n", i, v)
-	}
-
-	// Reflection
-	reflectType(num)
-	reflectType(str)
-
-	// Goroutines and channels
-	jobs := make(chan int, 5)
-	results := make(chan int, 5)
-	var wg sync.WaitGroup
-	for w := 1; w <= 2; w++ {
-		wg.Add(1)
-		go worker(w, jobs, results, &wg)
-	}
-	for j := 1; j <= 5; j++ {
-		jobs <- j
-	}
-	close(jobs)
-	wg.Wait()
-	close(results)
-	for r := range results {
-		fmt.Println("result:", r)
-	}
-
-	var _ = true && false || false
-
-	var unusedVar int
-
-	// Error handling with panic/recover
-	func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Println("Recovered:", r)
-			}
-		}()
-		if _, err := riskyOperation(false); err != nil {
-			panic(err)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Println("recovered:", r)
 		}
 	}()
+	jobs, done := make(chan int, 3), make(chan struct{})
+	go func() { defer close(done); jobs <- <-jobs }()
 
-	// Context demo
-	contextDemo()
+	bits := 6&3 | 8 ^ 1&^2<<4>>1
+	bits += 1
+	bits -= 1
+	bits *= 2
+	bits /= 2
+	bits %= 7
+	bits &= 1
+	bits |= 2
+	bits ^= 3
+	bits <<= 1
+	bits >>= 1
+	bits &^= 1
+	bits++
+	bits--
+	point := &Pair[string, float64]{Key: "x", Value: -Sqrt(+Pi) * 2 / 3}
+	matrix := [...][2]bool{{true, false}, {!true, 1 >= 2}}
 
-	// String operations
-	fmt.Println(strings.ToUpper("color scheme demo"))
-	fmt.Println("Go version:", runtime.Version())
+outer:
+	for i := 0; i < cap(jobs); i++ {
+		select {
+		case job, ok := <-jobs:
+			if !ok {
+				break outer
+			} else if job%2 == 0 {
+				continue outer
+			}
+		case <-ctx.Done():
+			goto end
+		default:
+			cancel()
+		}
+	}
+end:
+	list := append([]string{"a"}, str.Split("b,c", ",")...)
+	copy(list[1:], list[:2])
+	delete(map[string]int{"a": 1}, "a")
+	clear(list)
+	fmt.Println(new(Item), min(1, 2), max(3, 4), real(imaginary), imag(complex(1, 2)), ^bits)
+	print(unsafe.Sizeof(matrix), *point, Sum(1, 2), classify(High))
+	println(len(list), byte(1), error(nil), rune('z'), string(letter))
 }

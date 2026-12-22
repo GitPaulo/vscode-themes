@@ -12,6 +12,12 @@ test('every sample has a known language', () => {
   assert.equal(languageOf('verilog.v'), 'verilog');
 });
 
+test('languages embedded in Markdown are highlighted without having been loaded before', async () => {
+  const markers = markerRules([{ scope: 'string', settings: { foreground: '#ffffff' } }]);
+  const lines = await highlight('---\na: "b"\n---\n\n```js\n"c"\n```\n', 'md', markers);
+  assert.deepEqual(lines.flat().filter((t) => t.rule === 0).map((t) => t.text).join(''), 'a"b""c"');
+});
+
 test('rule markers resolve to the same colors as highlighting with the real theme', async () => {
   const shiki = await createHighlighter({ themes: [], langs: samples.map((s) => languageOf(s.name)) });
 
@@ -31,7 +37,7 @@ test('rule markers resolve to the same colors as highlighting with the real them
         .map((line) => perCharacter(line.map((t) => [
           t.text,
           t.rule === null ? foreground : theme.tokenColors[t.rule].settings.foreground!,
-          Number(t.italic) + 2 * Number(t.bold) + 4 * Number(t.underline),
+          Number(t.italic) + 2 * Number(t.bold) + 4 * Number(t.underline) + 8 * Number(t.strikethrough),
         ])));
       assert.deepEqual(actual, expected, `${theme.name} / ${name}`);
     }

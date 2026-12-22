@@ -1,199 +1,134 @@
-# Single-line comment
-"""
-Multi-line / module docstring comment
-Demonstrates a wide variety of Python syntax.
-"""
+#!/usr/bin/env python3
+"""Tracks a small inventory.
 
+>>> total([1, 2])
+3
+"""
 from __future__ import annotations
 
 import asyncio
-import logging
-import math
-from contextlib import contextmanager, asynccontextmanager
-from dataclasses import dataclass
-from enum import Enum, auto
-from pathlib import Path
-from typing import (
-    Any,
-    Dict,
-    List,
-    Optional,
-    TypeVar,
-    Generic,
-    Protocol,
-    Callable,
-    Iterator,
-    Annotated,
-)
+import re as regex
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass, field
+from enum import Enum
 
-PI: float = 3.14159
-count: int = 0
+# TODO: tags such as FIXME, XXX, HACK and BUG stand out in comments.
+MAX = 10 + \
+    20
+INTEGERS = (1_000, 0xFF, 0o17, 0b1010, None, True, False, ...)
+FLOATS = (3.14, 6.02e+23, 1e-9, .5, 2.5j, 0xBEEF, NotImplemented)
+ESCAPES = "tab\t quote\" hex\x41 octal\101 \u00e9 \U0001F600 \N{BULLET}" 'single\n'
+BYTES = b"raw \x00" + rb'\d' + Rb'\d' + Rb'''\d''' + b"""multi""" + b'''line'''
+RAW, UNICODE = r"C:\new" r'\d' R'''\d''' rf"""{MAX}\d""", u"text"
+MULTI = """double""" '''single'''
+OLD_STYLE = "%s %(name)05.2f %%" % {"name": 1.5}, "{0} {name!r:>10} {{}}".format(1, name=2)
+PATTERN = regex.compile(r"""(?ix)        # verbose
+    ^ (?P<name> [a-z_\]\-]+ ) (?P=name)?  # named group and reference
+    (?: \d{2,4}? | \w+ | [^\s\d] | . )*?  # alternatives, ranges and lazy quantifiers
+    (?= x ) (?! y ) (?<= z ) (?<! w )     # lookarounds
+    (?#inline comment) (a) \1 (?(1) b | c) \b \. \x41 \u0041 $""", regex.X)
+SINGLE = regex.compile(r'[A-Z]+\Z') or regex.compile(R"\A(\d)")
+total: Callable[[list[int]], int] = lambda items, *rest, scale=1, **options: sum(items) * scale
+legacy = []  # type: list[int]
+ignored = legacy  # type: ignore
 
-# ---------------------------------------------------------------------------
-# Decorators
-# ---------------------------------------------------------------------------
 
-def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
-    """Example decorator"""
-    def wrapper(*args: Any, **kwargs: Any) -> Any:
-        print(f"Calling {func.__name__}")
-        return func(*args, **kwargs)
-    return wrapper
+class Level(Enum):
+    r'A raw one-line docstring with \d.'
+    LOW, HIGH = 1, 2
 
-def debug_class(cls):
-    """Class decorator adding a __repr__"""
-    def __repr__(self):
-        return f"<{cls.__name__} {self.__dict__}>"
-    cls.__repr__ = __repr__
-    return cls
 
-# ---------------------------------------------------------------------------
-# Data classes and Enums
-# ---------------------------------------------------------------------------
+class Meta(type):
+    def __new__(mcs, name, bases, namespace, /, **kwargs):
+        return super().__new__(mcs, name, bases, namespace)
 
-@dataclass
-class Point:
-    x: float
-    y: float
 
-class Color(Enum):
-    RED = auto()
-    GREEN = auto()
-    BLUE = auto()
-
-# ---------------------------------------------------------------------------
-# Protocol & Generics
-# ---------------------------------------------------------------------------
-
-T = TypeVar("T")
-
-class SupportsLen(Protocol):
-    def __len__(self) -> int: ...
-
-class Box(Generic[T]):
-    def __init__(self, item: T):
-        self.item = item
-    def __len__(self) -> int:
-        return 1
-    def __iter__(self) -> Iterator[T]:
-        yield self.item
-
-# ---------------------------------------------------------------------------
-# Core functions
-# ---------------------------------------------------------------------------
-
-@decorator
-def area(radius: Annotated[float, "circle radius"] = 1.0) -> float:
-    """Compute area of a circle"""
-    return PI * radius ** 2
-
-def factorial(n: int) -> int:
-    if n <= 1:
-        return 1
-    return n * factorial(n - 1)
-
-# Context manager examples
-@contextmanager
-def temp_file(path: Path) -> Iterator[Path]:
-    print(f"Creating temp file {path}")
-    path.write_text("temporary")
-    try:
-        yield path
-    finally:
-        print("Cleaning up")
-        path.unlink(missing_ok=True)
-
-@asynccontextmanager
-async def async_resource() -> AsyncIterator[str]:
-    print("Acquiring async resource")
-    try:
-        yield "resource"
-    finally:
-        print("Releasing async resource")
-
-# Async function
-async def async_task(n: int) -> List[int]:
-    data: List[int] = [i for i in range(n)]
-    await asyncio.sleep(0.01)
-    return [x * 2 for x in data]
-
-# Generator
-def countdown(start: int) -> Iterator[int]:
-    while start > 0:
-        yield start
-        start -= 1
-
-# ---------------------------------------------------------------------------
-# Classes
-# ---------------------------------------------------------------------------
-
-@debug_class
-class Shape:
-    kind: str = "2D"
-
-    def __init__(self, name: Optional[str] = None) -> None:
-        self.name = name or "unknown"
+@dataclass(frozen=True, slots=True)
+class Item[T: (int, float) = int]:
+    r"""A raw docstring with \d."""
+    name: str
+    price: T = 0
+    tags: list[str] = field(default_factory=list)
 
     @property
-    def description(self) -> str:
-        return f"{self.name} of kind {Shape.kind}"
+    def label(self) -> str:
+        '''A single-quoted docstring.'''
+        return f"{self.name!r:>{10}} {self.price:,.2f} {{literal}} {self.price=}" rf'\d{self}' F"""{self}"""
 
-    async def render_async(self) -> None:
-        await asyncio.sleep(0.01)
-        print(f"Rendering {self.name}")
 
-# ---------------------------------------------------------------------------
-# Pattern matching example
-# ---------------------------------------------------------------------------
+class Shelf(dict, metaclass=Meta, strict=True, **{}):
+    __slots__ = ("items",)
+    count = 0
 
-def describe_color(c: Color) -> str:
-    match c:
-        case Color.RED:
-            return "warm"
-        case Color.GREEN:
-            return "neutral"
-        case Color.BLUE:
-            return "cool"
+    def __init__(self, *items: Item, strict: bool = False) -> None:
+        self.items, self.strict = items, strict
+        type(self).count += 1
+
+    @classmethod
+    def empty(cls):
+        'A one-line docstring.'
+        return cls(*[], **{})
+
+    def __matmul__(self, other): return self.items @ other
+
+    async def stream(self) -> AsyncIterator[Item]:
+        async with asyncio.Lock() as lock, asyncio.timeout(1):
+            async for item in self.stream():
+                yield await item
+
+
+type Pair[K, *Ts, **P] = tuple[K, *Ts]
+
+
+def classify(value: object, /, *, depth: int = 0) -> str:
+    global total
+    count = 0
+
+    def bump():
+        nonlocal count
+        count += 1
+        yield from range(count)
+
+    match value:
+        case 0 | -1 | None:
+            return "nothing"
+        case [first, *_] if first is not None and depth <= 3:
+            return "list"
+        case {"name": str(name), **rest}:
+            return name
+        case Item(name="x") as item:
+            return item.label
         case _:
-            return "unknown"
+            pass
+    if (size := len(str(value))) > 10 or not value:
+        raise ValueError(f"too long: {size}") from None
+    elif size in (1, 2) and size not in {3} and value is value:
+        assert size != 5, "never five"
+    else:
+        del count
+    return "other"
 
-# ---------------------------------------------------------------------------
-# Main entry point
-# ---------------------------------------------------------------------------
 
-async def main() -> None:
-    logging.basicConfig(level=logging.INFO)
-    result = area(2.5)
-    print(f"Area is {result}")
+def operators(a: int, b: int):
+    a += 1; a -= 1; a *= 2; a /= 2; a //= 2; a %= 7; a **= 2; a @= b
+    a &= 1; a |= 2; a ^= 3; a <<= 1; a >>= 1
+    return a + b - a * b / a // b % a ** b, a & b | ~a ^ b << 1 >> 2, a < b == a != b >= a
 
-    numbers: Dict[str, Any] = {"one": 1, "two": 2}
-    for key, value in numbers.items():
-        print(f"{key} => {value}")
-
-    print("factorial(5):", factorial(5))
-
-    p = Point(1.0, 2.0)
-    box = Box(p)
-    print("Box length:", len(box))
-
-    shape = Shape("Circle")
-    await shape.render_async()
-
-    # Context managers
-    temp_path = Path("temp_demo.txt")
-    with temp_file(temp_path) as f:
-        print("Temp file exists:", f.exists())
-
-    async with async_resource() as res:
-        print("Using", res)
-
-    # Countdown generator
-    for i in countdown(3):
-        print("countdown:", i)
-
-    # Pattern matching
-    for c in Color:
-        print(c, "=>", describe_color(c))
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    squares = [n ** 2 for n in range(10) if n % 2 == 0]
+    lookup, unique = {k: v for k, v in enumerate("ab")}, {*squares}
+    for index in squares[::-1]:
+        if index > 5:
+            continue
+        break
+    else:
+        print("no break", end="", sep=", ")
+    with open(__file__) as file: ...
+    while False: ...
+    try:
+        exec("1 / 0")
+    except* (ZeroDivisionError, TypeError) as group:
+        print(group.exceptions, __file__, isinstance(group, BaseException))
+    finally:
+        asyncio.run(asyncio.sleep(0))

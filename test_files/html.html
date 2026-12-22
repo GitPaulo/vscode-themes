@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- Tracks a small inventory. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inventory &mdash; &copy; 2026 &#169; &#xA9;</title>
+    <base href="/">
+    <link rel="stylesheet" href="styles.css" media="(prefers-color-scheme: dark)">
+    <style media="screen">
+      :root { --gap: 1rem; }
+      .item:hover > a::before { content: "→"; color: #ff8800; }
+    </style>
+    <script type="module" src="app.js" async></script>
+    <script type="application/json">{ "items": [1, true, null] }</script>
+    <script>
+      /* Embedded comment */
+      const total = [1, 2].reduce((sum, n) => sum + n, 0); // Embedded JavaScript
+      console.log(`Total: ${total}`);
+    </script>
+    <noscript>Enable JavaScript.</noscript>
+  </head>
+  <body class="page dark" id=top data-theme='dark' hidden onload="init({ a: 1 })">
+    <header role="banner"><nav aria-label="Main"><a href="https://example.com?a=1&amp;b=2" target="_blank" rel="noopener">Home</a></nav></header>
+    <main>
+      <h1 style="color: red; margin: 0 auto">Items <small>2</small></h1>
+      <p>Text with <strong>strong</strong>, <em>emphasis</em>, <code>code</code>, <kbd>Ctrl</kbd>, <mark>marks</mark><br>and <del>edits</del>.</p>
+      <blockquote cite="https://example.com"><cite>Source</cite><hr></blockquote>
+      <ul><li>One</li></ul> <ol start="3" reversed><li value="1">Three</li></ol>
+      <dl><dt>Term</dt><dd>Details</dd></dl>
+      <table>
+        <caption>Stock</caption><colgroup><col span="2"></colgroup>
+        <thead><tr><th scope="col">Name</th></tr></thead>
+        <tbody><tr><td colspan="2" rowspan=1>Box</td></tr></tbody><tfoot><tr><td>Total</td></tr></tfoot>
+      </table>
+      <form action="/save" method="post" novalidate onsubmit='return check(this)'>
+        <fieldset disabled><legend>New item</legend>
+          <label for="name">Name</label> <input id="name" type="text" required pattern="[a-z]+" placeholder="box">
+          <select name="level"><optgroup label="Levels"><option value="1" selected>Low</option></optgroup></select>
+          <textarea rows="2">Notes</textarea> <button type="submit">Save</button>
+          <meter value="0.5"></meter> <progress max="10" value="3"></progress> <output for="name"></output>
+        </fieldset>
+      </form>
+      <details open><summary>More</summary><dialog></dialog></details>
+      <figure><picture><source srcset="a.avif" type="image/avif"><img src="a.png" alt="A box" loading="lazy" width=10></picture><figcaption>A box</figcaption></figure>
+      <video controls muted><track kind="captions" src="a.vtt"></video> <audio src="a.mp3"></audio> <canvas></canvas>
+      <iframe src="about:blank" sandbox title="Frame"></iframe> <object data="a.pdf"></object> <embed src="a.svg">
+      <svg viewBox="0 0 10 10" xmlns="http://www.w3.org/2000/svg"><path d="M0 0 L10 10" fill="none"/><circle cx="5" cy="5" r="2"/></svg>
+      <math><mi>x</mi><mo>=</mo><mn>1</mn></math>
+      <my-element some-attribute><template shadowrootmode="open"><slot name="title"></slot></template></my-element>
+    </main>
+    <footer><address>Contact</address><time datetime="2026-01-01">2026</time></footer>
+  </body>
+</html>

@@ -1,229 +1,84 @@
+#!/usr/bin/env pwsh
+#Requires -Version 7.0 -Modules Pester
+using namespace System.Collections.Generic
+using module ./Other.psm1
 <#
 .SYNOPSIS
-    Cross-platform deployment utilities for a fictional web service.
-
-.DESCRIPTION
-    Provides logging, configuration, backup/restore, service management,
-    and monitoring.  Designed to exercise syntax highlighting in editors.
-
-.NOTES
-    Requires PowerShell 7+
+    Tracks a small inventory.
+.PARAMETER Name
+    The item name.
+.EXAMPLE
+    Add-Item -Name box
 #>
+[CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'Name')]
+param(
+    [Parameter(Mandatory, ValueFromPipeline)][ValidateNotNullOrEmpty()][Alias('n')][string]$Name = "box",
+    [ValidateSet('Low', 'High')][string[]]$Level,
+    [switch]$Force
+)
 
-Set-StrictMode -Version Latest
-$ErrorActionPreference = 'Stop'
+# Literals: every number, string and variable form.
+$numbers = 42, 3.14, 6.02e+23, 0xFF, 0b1010, 10L, 1.5d, 10KB, 2MB, 1gb
+$strings = 'single ''quoted''', "double `"$Name`" `t $($numbers.Count) ${env:PATH} $($Name.Length) `u{1F600} $true $null $HOME $args $PSItem $VerbosePreference"
+$here = @"
+Expands $Name and $(Get-Date) `n
+"@
+$raw = @'
+Keeps $Name
+'@
+$scopes = $global:a, $script:b, $local:c, $private:d, $env:HOME, ${braced name}, $_, $PSItem, $args, $PSScriptRoot, $?, $^, $LASTEXITCODE
+$constants = $true, $false, $null
+$array, $table, $list = @(1, 2), @{ Key = 'value'; 'quoted key' = 1 }, [List[int]]::new()
+$type = [System.IO.Path]; $ordered = [ordered]@{ A = 1 }; $cast = [int]'5'
 
-#region Globals -------------------------------------------------------------------
-$Script:Version       = '1.4.7'
-$Script:LogDir        = '/var/log/deploy-tools'
-$Script:DefaultBackup = '/var/backups/deploy-tools'
-$Script:ConfigFile    = '/etc/deploy-tools/config.json'
-$Script:Services      = @{
-    Web    = 'nginx'
-    App    = 'myapp'
-    Worker = 'myapp-worker'
+enum Level { Low = 1; High }
+[Flags()] enum Access { None = 0 }
+
+class Item : System.IComparable {
+    [string]$Name
+    hidden [int]$Count = 0
+    static [int]$Total
+    Item([string]$name) { $this.Name = $name; [Item]::Total++ }
+    [int] CompareTo([object]$other) { return $this.Name.CompareTo($other.Name) }
+    static [Item] Create() { return [Item]::new('box') }
 }
+
+function Get-Stock {
+    [OutputType([int])]
+    param([Parameter(Position = 0)][int]$Amount = 1)
+    begin { $sum = 0 }
+    process { $sum += $_; $sum -= 1; $sum *= 2; $sum /= 2; $sum %= 7; $sum++; $sum-- }
+    end { return $sum }
+}
+filter Select-Even { if ($_ % 2 -eq 0) { $_ } }
+
+$bits = 6 -band 3 -bor 8 -bxor -bnot 1 -shl 2 -shr 1
+$range = 1..10; $text = 'a,b' -split ',' -join ';' -replace '^a(\d+)', 'b$1'; $formatted = '{0:N2} {1}' -f 1.5, 'x'
+$compared = 1 -ne 2 -and 3 -gt 2 -or -not (1 -le 0) -xor !(2 -ge 3) -and 1 -lt 2
+$matched = 'box' -like 'b*' -and 'box' -match '^b' -and 'box' -cmatch 'B' -and 1 -in $range -and $range -contains 2 -and $cast -is [int]
+$ternary = $Force ? 'yes' : 'no'; $fallback = $null ?? 'default'; $fallback ??= 'x'; $safe = ${Name}?.Length
+
+:outer foreach ($item in $numbers) {
+    if ($item -gt 5) { continue outer } elseif ($item -eq 3) { break } else { Write-Host $item -ForegroundColor Green }
+}
+for ($i = 0; $i -lt 3; $i++) { }
+while ($false) { }
+do { $i-- } until ($i -le 0)
+do { $i++ } while ($i -lt 2)
+switch -Regex -CaseSensitive ($Name) { '^b' { 'match' } default { 'none' } }
+
+try { throw [System.ArgumentException]::new('failed') }
+catch [System.ArgumentException], [System.IO.IOException] { Write-Error $_.Exception.Message -ErrorAction Stop }
+finally { Write-Verbose 'done' }
+trap { continue }
+
+Get-ChildItem -Path . -Filter *.txt -Recurse | Where-Object { $_.Length -gt 1KB } | Sort-Object Name -Descending |
+    ForEach-Object -Parallel { $using:Name } | Out-Null
+Get-Process 2>&1 > out.txt; Get-Date >> out.txt; Get-Item $PROFILE *> $null; git status && npm test || Write-Warning 'failed'
+& 'C:\tools\run.exe' --flag @table `
+    -Verbose:$true; . ./other.ps1; Invoke-Command -ScriptBlock { param($x) $x } -ArgumentList 1
+cmd --% /c echo %PATH%
+#region Data
+data Messages { ConvertFrom-StringData 'a = b' }
 #endregion
-
-#region Utility: Logging -----------------------------------------------------------
-function Write-Log {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][ValidateSet('INFO','WARN','ERROR','DEBUG')]
-        [string]$Level,
-        [Parameter(Mandatory)]
-        [string]$Message
-    )
-    $ts = Get-Date -Format 'yyyy-MM-dd HH:mm:ss'
-    $color = switch ($Level) {
-        'INFO'  { 'Green' }
-        'WARN'  { 'Yellow' }
-        'ERROR' { 'Red' }
-        'DEBUG' { 'Cyan' }
-    }
-    Write-Host "$ts [$Level] $Message" -ForegroundColor $color
-    "$ts [$Level] $Message" | Out-File -Append -FilePath "$Script:LogDir/deploy.log"
-}
-#endregion
-
-#region Utility: Config ------------------------------------------------------------
-function Get-DeployConfig {
-    [CmdletBinding()]
-    param()
-    if (-not (Test-Path $Script:ConfigFile)) {
-        Write-Log -Level ERROR -Message "Missing config: $Script:ConfigFile"
-        throw "Config not found"
-    }
-    return Get-Content $Script:ConfigFile -Raw | ConvertFrom-Json
-}
-#endregion
-
-#region Backup & Restore -----------------------------------------------------------
-function Invoke-Backup {
-    [CmdletBinding(SupportsShouldProcess)]
-    param(
-        [string]$TargetDir = $Script:DefaultBackup
-    )
-    if ($PSCmdlet.ShouldProcess("Backup to $TargetDir")) {
-        $ts = Get-Date -Format 'yyyyMMdd_HHmmss'
-        $archive = Join-Path $TargetDir "deploy-backup-$ts.tgz"
-        Write-Log INFO "Starting backup to $archive"
-        tar -czf $archive /etc/deploy-tools /var/lib/myapp /var/log/myapp
-        Write-Log INFO "Backup complete: $archive"
-    }
-}
-
-function Invoke-Restore {
-    [CmdletBinding(SupportsShouldProcess)]
-    param(
-        [Parameter(Mandatory)][string]$Archive
-    )
-    if (-not (Test-Path $Archive)) {
-        Write-Log ERROR "Archive not found: $Archive"
-        return
-    }
-    if ($PSCmdlet.ShouldProcess("Restore from $Archive")) {
-        tar -xzf $Archive -C /
-        Write-Log INFO "Restore completed"
-    }
-}
-#endregion
-
-#region Service Management ---------------------------------------------------------
-function Invoke-ServiceAction {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][ValidateSet('start','stop','restart')]
-        [string]$Action
-    )
-    foreach ($svc in $Script:Services.Keys) {
-        $unit = $Script:Services[$svc]
-        Write-Log INFO "systemctl $Action $unit"
-        try {
-            systemctl $Action $unit
-        } catch {
-            Write-Log WARN "Service $unit failed to $Action"
-        }
-    }
-}
-
-function Get-ServiceStatus {
-    [CmdletBinding()]
-    param()
-    foreach ($svc in $Script:Services.Keys) {
-        $unit = $Script:Services[$svc]
-        $state = (systemctl is-active $unit) -replace '\r',''
-        '{0,-10} : {1}' -f $svc, $state
-    }
-}
-#endregion
-
-#region Monitoring -----------------------------------------------------------------
-function Test-DiskUsage {
-    [CmdletBinding()]
-    param([int]$Limit = 80)
-    df -h --output=pcent,target | Select-Object -Skip 1 | ForEach-Object {
-        $parts = $_ -split '\s+'
-        $use = [int]($parts[0].TrimEnd('%'))
-        if ($use -gt $Limit) {
-            Write-Log WARN "High disk usage: $_"
-        } else {
-            Write-Log DEBUG "Disk usage OK: $_"
-        }
-    }
-}
-
-function Start-MonitorLoop {
-    [CmdletBinding()]
-    param([int]$Interval = 60)
-    Write-Log INFO "Starting monitor loop every $Interval s"
-    while ($true) {
-        Test-DiskUsage -Limit 85
-        Start-Sleep -Seconds $Interval
-    }
-}
-#endregion
-
-#region Utility: HTTP request example ----------------------------------------------
-function Get-RemoteJson {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][Uri]$Uri
-    )
-    try {
-        $resp = Invoke-RestMethod -Uri $Uri -Method Get -TimeoutSec 10
-        Write-Log DEBUG "Fetched $($resp | ConvertTo-Json -Depth 2)"
-        return $resp
-    }
-    catch {
-        Write-Log ERROR "HTTP request failed: $_"
-        throw
-    }
-}
-#endregion
-
-#region Scheduled Task Example ------------------------------------------------------
-function Register-BackupTask {
-    [CmdletBinding()]
-    param(
-        [string]$Schedule = 'Daily'
-    )
-    $action  = New-ScheduledTaskAction -Execute pwsh -Argument "-File `"$PSCommandPath`" backup"
-    $trigger = New-ScheduledTaskTrigger -At 3am -Daily
-    Register-ScheduledTask -Action $action -Trigger $trigger -TaskName 'DeployToolsBackup' -Force
-    Write-Log INFO "Scheduled daily backup at 3am"
-}
-#endregion
-
-#region Class Example ---------------------------------------------------------------
-class DeploySummary {
-    [string]$Host
-    [datetime]$Timestamp
-    [hashtable]$Services
-    DeploySummary([string]$host,[hashtable]$services) {
-        $this.Host      = $host
-        $this.Timestamp = Get-Date
-        $this.Services  = $services
-    }
-    [string] ToString() {
-        return "DeploySummary for $($this.Host) at $($this.Timestamp)"
-    }
-}
-#endregion
-
-#region Main -----------------------------------------------------------------------
-function Invoke-Main {
-    [CmdletBinding()]
-    param(
-        [Parameter(Position=0)][ValidateSet(
-            'backup','restore','start','stop','restart','status',
-            'tail-logs','version','monitor'
-        )][string]$Command,
-        [string]$Argument
-    )
-
-    New-Item -ItemType Directory -Force -Path $Script:LogDir,$Script:DefaultBackup | Out-Null
-    $config = Get-DeployConfig
-
-    switch ($Command) {
-        'backup'    { Invoke-Backup -TargetDir ($Argument ?? $Script:DefaultBackup) }
-        'restore'   { Invoke-Restore -Archive $Argument }
-        'start'     { Invoke-ServiceAction -Action start }
-        'stop'      { Invoke-ServiceAction -Action stop }
-        'restart'   { Invoke-ServiceAction -Action restart }
-        'status'    { Get-ServiceStatus }
-        'tail-logs' {
-            if ($Argument) { journalctl -fu $Script:Services[$Argument] }
-            else { $Script:Services.Values | ForEach-Object { journalctl -fu $_ & } | Wait-Job }
-        }
-        'version'   { "$PSCommandPath version $Script:Version" }
-        'monitor'   { Start-MonitorLoop }
-        default     { Get-Help $PSCommandPath -Detailed }
-    }
-}
-#endregion
-
-# Entry point
-if ($MyInvocation.InvocationName -ne '.') {
-    Invoke-Main @args
-}
+exit 0

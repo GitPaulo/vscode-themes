@@ -31,7 +31,7 @@ function CodeToken({ token }: { token: Token }) {
         ...style,
         fontStyle: token.italic ? 'italic' : undefined,
         fontWeight: token.bold ? 'bold' : undefined,
-        textDecoration: token.underline ? 'underline' : undefined,
+        textDecoration: [token.underline && 'underline', token.strikethrough && 'line-through'].filter(Boolean).join(' ') || undefined,
       }}
     >
       {token.text}

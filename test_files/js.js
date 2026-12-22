@@ -1,117 +1,101 @@
-/// Single-line comment
-/* Block comment */
+#!/usr/bin/env node
+/// <reference types="node" />
 'use strict';
 
-export const VERSION = '1.0.0';
-export const PI = 3.14159;
-let count = 0n; // BigInt example
-const regex = /test\d+/gi;
-const interpolated = `Version: ${VERSION}, Count: ${count}`;
+import fs, { readFile as read, default as files } from 'node:fs';
+import * as path from 'node:path';
+import data from './json.json' with { type: 'json' };
+export { path as paths, fs as 'file system' };
+export * from 'node:os';
 
 /**
- * Multi-line JSDoc comment
- * @param {number} r radius
- * @returns {number}
+ * Tracks a small inventory, as in [the guide]{@link https://example.com|label}. See {@link Shelf} or {@link https://example.com the docs}.
+ * @template T
+ * @typedef {{ name: string, price?: number, tags: Array<string> }} Item
+ * @param {string} name - The item name
+ * @param {number} [price=1.5] - An optional price
+ * @param {(string|null)} label A union
+ * @param {...*} rest
+ * @returns {Promise<Item>} the item
+ * @access private
+ * @kind function
+ * @default 'box'
+ * @borrows read as load
+ * @author Jane Doe <jane@example.com>
+ * @see https://example.com
+ * @example <caption>Usage</caption>
+ * const item = await create('box');
  */
-export function area(r = 1) {
-  let localVar = r ** 2 * PI;
-  console.log(`Area is ${localVar}`);
-  return localVar;
-}
+const create = async (name, price = 1.5, { label = null, ...options } = {}, [first] = [], ...rest) => ({ name, price, label, options, rest });
 
-// Tagged template literal
-function raw(strings, ...values) {
-  return strings.raw[0] + values.join(',');
-}
-console.log(raw`Tagged\nTemplate ${42}`);
+// @internal Line comments can carry a marker too.
+/* Literals: every number, string and regular expression form. */
+const numbers = [1_000, 0xff, 0o17, 0b1010, 3.14, 6.02e+23, .5, 5., 10n, 0xffn, 0o7n, 0b1n, NaN, Infinity];
+const strings = ['single \' \n \x41 \u00e9 \u{1F600}', "double \" \
+continued", `template ${numbers.length + 1} \` ${`nested ${name}`}`];
+const tagged = String.raw`C:\new ${strings}`;
+const regex = /^(?<year>\d{4})-(?:[a-z\-\]\x41-\x5a]|[^\s\w])+?\b(?=x)(?!y)(?<=z)(?<!w)(a|b)*\1\k<year>\u0041\cA.$/dgimsuy;
+const nothing = [null, undefined, true, false];
 
-// Class with private field, static block, getter/setter
-export class Shape {
-  #privateField = 'hidden';
-  static kind = '2D';
+class Shelf extends Map {
+  #items = [];
+  static count = 0;
+  static #secret;
+  static { Shelf.count = 1; }
+    // An indented comment.
+  'quoted name' = 1;
+  [Symbol.toStringTag] = 'Shelf';
 
-  constructor(name) {
-    this.name = name ?? 'unknown';
+  constructor(...items) {
+    super();
+    this.#items = items;
+    new.target.count++;
   }
 
-  get description() { return `${this.name} of kind ${Shape.kind}`; }
-  set rename(n) { this.name = n; }
-
-  reveal() { return this.#privateField; }
-
-  static {
-    // static initialization block
-    console.log('Shape class loaded');
-  }
+  get size() { return this.#items.length; }
+  set size(value) { this.#items.length = value; }
+  static async *load(url) { yield* await fetch(url); }
+  *[Symbol.iterator]() { yield this.#items; }
+  async save() { return #items in this && super.size; }
 }
 
-// Async function with destructuring, optional chaining
-export async function fetchData(url) {
-  try {
-    const res = await fetch(url);
-    const { status, headers } = res;
-    console.log(`Status: ${status}, Content-Type: ${headers.get('content-type')}`);
-    return res?.ok ? await res.text() : null;
-  } catch (err) {
-    console.error('Fetch failed', err);
-    return null;
+export default class extends Shelf {}
+export const { a, b: { c = 1 } = {}, ...others } = data, [first, , ...remaining] = numbers;
+export function* ids(start = 0) { while (true) yield start++; }
+
+function classify(value) {
+  switch (typeof value) {
+    case 'string':
+    case 'number': return value > 0 ? 'positive' : value?.toFixed?.(2) ?? 'none';
+    default: break;
   }
+  if (value instanceof Shelf || !('name' in value)) throw new TypeError(`Unknown: ${value}`);
+  else if (value === arguments[0]) debugger;
+  else delete value.name, void 0;
 }
 
-// Generator and async generator
-export function* idGenerator(start = 0) {
-  let i = start;
-  while (true) yield i++;
-}
-
-export async function* asyncCounter(limit = 3) {
-  for (let i = 0; i < limit; i++) {
-    await new Promise(r => setTimeout(r, 10));
-    yield i;
+outer: for (let i = 0, n = 10; i < n && i !== 5; i += 2) {
+  for (const key in { shorthand: 1, 'quoted': 2, 3: 3, [`computed${i}`]: 4, method() {}, get x() { return 1; }, async *all() {} }) {
+    if (key == null) continue outer;
+    break outer;
   }
 }
+for (const [key, value] of Object.entries(process.env)) console.log(key, value);
+for await (const chunk of process.stdin) console.error('%s', chunk);
+do { var old = Math.max(...numbers, Math.PI); } while (old-- >= 1);
 
-// Proxy & Reflect
-const handler = {
-  get(target, prop, receiver) {
-    console.log(`Accessing ${String(prop)}`);
-    return Reflect.get(target, prop, receiver);
-  }
-};
-export const proxied = new Proxy({ a: 1, b: 2 }, handler);
+let x = 6 & 3 | 8 ^ ~1, y = +x - -x * 2 / 3 % 4 ** 2;
+x += 1; x -= 1; x *= 2; x /= 2; x %= 7; x **= 2; x <<= 1; x >>= 1; x >>>= 1;
+x &= 1; x |= 2; x ^= 3; x &&= 1; x ||= 2; x ??= 3;
+x = x << 1 >> 2 >>> 3; y = x <= y != x >= y !== (x < y);
 
-// Map/Set/WeakMap
-const s = new Set([1, 2, 3]);
-const m = new Map([[Symbol('k'), 'v']]);
-const wm = new WeakMap();
-const keyObj = {};
-wm.set(keyObj, 'secret');
-
-// Arrow function & spread/rest
-export const arrow = (x, ...rest) => ({ doubled: x * 2, rest });
-
-// Top-level await demo
-await (async () => {
-  console.log('Starting async section');
-  for await (const v of asyncCounter(2)) {
-    console.log('async count:', v);
-  }
-  console.log('Done async section');
-})();
-
-// Error handling example
 try {
-  if (Math.random() > 0.5) throw new Error('Random failure');
-} catch (e) {
-  console.error('Caught:', e.message);
+  const module = await import('./other.js'), url = import.meta.url;
+  await Promise.all([create`x`, module.default?.[url]]);
+} catch ({ message }) {
+  document.querySelector('#app').addEventListener('click', function handler(event) { event.preventDefault(); }, { once: true });
 } finally {
-  console.log('Cleanup complete');
+  setTimeout(() => window.location.reload(), 1_000);
+  Shelf.prototype.size, path.CONSTANTS.first, Number.EPSILON, path.MAX_VALUE, Math.PI, Node.ELEMENT_NODE;
+  JSON.stringify(globalThis), new Date().getTime(), require('node:util'), module.exports, exports;
 }
-
-// Default export (optional)
-export default {
-  area,
-  Shape,
-  arrow,
-  idGenerator
-};

@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { ui } from './colors.ts';
 import { Icon } from './controls.tsx';
 
+/** Enough to look real while leaving room for the controls below them. */
+const MAX_FILES = 10;
 const ANSI = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
 
 interface Props {
@@ -63,7 +65,7 @@ function SideBar({ fileName, otherFiles }: { fileName: string; otherFiles: strin
     <div className="side-bar" {...ui({ bg: 'sideBar.background', fg: 'sideBar.foreground', border: 'sideBar.border' })}>
       <div className="side-bar-title" {...ui({ fg: 'sideBarTitle.foreground' })}>EXPLORER</div>
       <div className="side-bar-section" {...ui({ bg: 'sideBarSectionHeader.background', fg: 'sideBarSectionHeader.foreground' })}><Icon name="chevron-down" /> TEST_FILES</div>
-      {[fileName, ...otherFiles].map((name, i) => {
+      {[fileName, ...otherFiles].slice(0, MAX_FILES).map((name, i) => {
         const { note, ...props } = rows[i] ?? { note: '' };
         return <div key={name} className="file" {...props}><Icon name="file" /> <span>{name}</span><small>{note}</small></div>;
       })}

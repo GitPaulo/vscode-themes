@@ -1,0 +1,42 @@
+# Tracks a small inventory.
+title = "Inventory" # A trailing comment
+"quoted key" = "tab\t quote\" \\ \u00e9 \U0001F600"
+'literal key' = 'C:\new "raw"'
+site."example.com".port = 8080
+bare_key-1 = ""
+
+multi = """
+Roses are "red" \t \
+    continued"""
+literal = '''
+Raw \n text'''
+
+# Every kind of number, boolean and date.
+integers = [42, -7, +1, 1_000, 0xFF_ff, 0o17, 0b1010]
+floats = [3.14, -0.5, 6.02e+23, 1e-9, 1_000.5, inf, -inf, nan, +nan]
+booleans = [true, false]
+offset = 2026-01-01T10:00:00Z
+offset_zone = 2026-01-01 10:00:00.5-05:00
+local_datetime = 2026-01-01T10:00:00.123
+local_date = 2026-01-01
+local_time = 10:00:00.5
+
+[shelf]
+name = "main"
+size = { width = 10, height = 2.5, unit.name = "cm" }
+matrix = [
+  [1, 2], # Comments are allowed here
+  ["mixed", { deep = true }],
+]
+
+[shelf.owner."full name"]
+first = "Jane"
+
+[[items]]
+name = "box"
+
+  [[items.tags]]
+  label = "small"
+
+[[items]]
+name = "bag"
