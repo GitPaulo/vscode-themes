@@ -1,0 +1,127 @@
+import { useState } from 'react';
+import { HexAlphaColorPicker } from 'react-colorful';
+import type { Entry, Theme } from '../server/state.ts';
+import { shorten } from './colors.ts';
+import { Icon, Swatch } from './controls.tsx';
+import { describeEntry } from './descriptions.ts';
+import { sameTarget, type Store } from './store.ts';
+
+interface Props {
+  store: Store;
+  themes: Theme[];
+  theme: Theme;
+  entry: Entry;
+  /** All colors of the clicked element, including `entry`. */
+  related: Entry[];
+  /** TextMate scopes of the clicked token. */
+  scopes: string[];
+  isPreviewed: boolean;
+  disabled: boolean;
+  colorOf: (entry: Entry) => string;
+  onSwitch: (entry: Entry) => void;
+  onClose: () => void;
+}
+
+export function ColorEditor({ store, themes, theme, entry, related, scopes, isPreviewed, disabled, colorOf, onSwitch, onClose }: Props) {
+  const color = colorOf(entry);
+  const affected = themes.filter((t) => t.entries.some((e) => sameTarget(e, entry)));
+  const override = { file: `${theme.name}/metadata.json`, path: ['colors', entry.label] };
+  const isOverride = sameTarget(entry, override);
+  const { first, others } = shorten(entry.label);
+  const description = describeEntry(entry);
+
+  return (
+    <div className="color-editor">
+      <div className="title">
+        <h2>{first}</h2>
+        <button className="icon-button" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+      </div>
+      {description && <p className="description">{description}</p>}
+
+      {related.length > 1 && (
+        <div className="related" role="group" aria-label="Colors of the selected element">
+          {related.map((e) => (
+            <button key={e.id} aria-pressed={e === entry} onClick={() => onSwitch(e)}>
+              <Swatch color={colorOf(e)} /> {e.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="controls" inert={disabled}>
+        <HexAlphaColorPicker key={entry.id} color={color} onChange={(value) => store.change(entry, value)} />
+        <div className="actions">
+          <HexInput key={entry.id} color={color} onSubmit={(value) => { store.change(entry, value); store.flush(); }} />
+          {entry.kind === 'ui' && (isOverride
+            ? <button onClick={() => store.save(override, null)}><Icon name="trash" /> Remove override</button>
+            : <button onClick={() => store.save(override, color)}><Icon name="add" /> Override in {theme.name}</button>)}
+        </div>
+      </div>
+
+      <dl>
+        <dt>Affects</dt>
+        <dd>{affected.map((t) => t.name).join(', ')}</dd>
+        <dt>Defined in</dt>
+        <dd><code>src/{entry.file}</code></dd>
+        {scopes.length > 0 && <><dt>Token</dt><dd><Disclosure summary={scopes.at(-1)!}>{scopes.join(' › ')}</Disclosure></dd></>}
+        {others.length > 0 && <><dt>Rule</dt><dd><Disclosure summary={`${others.length + 1} scopes`}>{entry.label}</Disclosure></dd></>}
+      </dl>
+
+      {entry.kind === 'semantic'
+        ? <p className="muted hint"><Icon name="info" /> Semantic colors need a language server. Check them in VS Code (F5).</p>
+        : !isPreviewed && <p className="muted hint"><Icon name="info" /> Not visible in this preview.</p>}
+    </div>
+  );
+}
+
+const Disclosure = ({ summary, children }: { summary: string; children: string }) => (
+  <details>
+    <summary>{summary}</summary>
+    <small>{children}</small>
+  </details>
+);
+
+function HexInput({ color, onSubmit }: { color: string; onSubmit: (value: string) => void }) {
+  const [text, setText] = useState(color);
+  const [isRejected, setIsRejected] = useState(false);
+  const [shownColor, setShownColor] = useState(color);
+
+  const show = (value: string) => {
+    setText(value);
+    setIsRejected(false);
+  };
+  if (color !== shownColor) {
+    setShownColor(color);
+    show(color);
+  }
+
+  const submit = () => {
+    const isValid = /^#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(text);
+    setIsRejected(!isValid);
+    if (isValid && text !== color) onSubmit(text);
+  };
+
+  return (
+    <>
+      <label>Hex <input
+        className="hex"
+        aria-invalid={isRejected}
+        aria-describedby={isRejected ? 'hex-error' : undefined}
+        spellCheck={false}
+        autoComplete="off"
+        value={text}
+        onChange={(e) => show(e.target.value.trim())}
+        onBlur={submit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') submit();
+          if (e.key === 'Escape' && text !== color) {
+            // The first Escape reverts the text; the next one closes the popover.
+            e.stopPropagation();
+            show(color);
+          }
+        }}
+      /></label>
+      {isRejected && <p id="hex-error" role="alert" className="hex-error">Not saved. Use #RGB, #RGBA, #RRGGBB or #RRGGBBAA.</p>}
+    </>
+  );
+}

@@ -59,10 +59,21 @@ Each `src/<theme>/` must have a matching `contributes.themes` entry in `package.
 
 **Inner loop:** press <kbd>F5</kbd> ("Preview Themes"). This starts `npm run watch` and opens `test_files/` in an Extension Development Host. Saving any file in `src/` rebuilds the themes, and the preview window updates live. Build errors show up in the Problems panel.
 
+**Theme editor:** run `npm run editor` to edit colors in the browser. Hover over any code or UI element in the preview to see what it is and where else its color is used, and click it to change the color. With the keyboard, focus the code, move with the left and right arrow keys, and press Enter. The preview updates immediately and the change is saved to the file in `src/` that defines it.
+
+- The color editor shows where a color is defined and which themes it affects. For example, editing an inherited color in `default` changes `minimal` too. UI colors can be overridden in one theme (themes that extend it inherit the override).
+- Edits keep comments and formatting. Changes made to `src/` or `test_files/` elsewhere show up automatically.
+- Semantic token colors are editable but not previewed, because they need a language server. To check them, run the <kbd>F5</kbd> preview at the same time; it picks up every saved edit.
+- To add a sample, put a file in `test_files/`. If its extension is not recognized, add it to `LANGUAGE_BY_EXTENSION` in `editor/src/highlight.ts`.
+- UI color descriptions come from the [VS Code theme color reference](https://code.visualstudio.com/api/references/theme-color) (CC BY 3.0 US). Refresh them with `npm run update-descriptions -w editor`.
+
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Build and validate `themes/*.json` (JSONC syntax, duplicate keys, color formats, unknown properties) |
 | `npm run watch` | Rebuild whenever `src/` or `package.json` changes |
+| `npm run editor` | Open the theme editor |
+| `npm run check -w editor` | Type check the theme editor |
+| `npm test -w editor` | Test the theme editor |
 | `npm run package` | Build and package `dist/*.vsix` |
 | `npm run dev` | Package and install into your local VS Code via `scripts/install.sh` (replaces any installed version) |
 

@@ -1,0 +1,289 @@
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+
+  --text-small: 0.75rem;
+  --text: 0.875rem;
+  --text-large: 1rem;
+  --mono: Menlo, Consolas, monospace;
+
+  /* Neutral greys, so that the tool does not influence how theme colors are perceived. */
+  --background: #18181b;
+  --surface: #27272a;
+  --surface-hover: #35353b;
+  --surface-active: #4b4b54;
+  --surface-selected: #3f3f46;
+  --divider: #3f3f46;
+  --border: #7c7c86;
+  --foreground: #e4e4e7;
+  --muted: #a1a1aa;
+  --focus: #7dd3fc;
+  --danger: #fca5a5;
+
+  color-scheme: dark;
+  color: var(--foreground);
+  background: var(--background);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; font-size: var(--text); }
+
+h1, h2, p, dl, dd { margin: 0; }
+h1, h2 { font-size: var(--text); font-weight: 600; }
+small { font-size: var(--text-small); }
+code { font-family: var(--mono); font-size: 0.8125rem; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+main:focus { outline: none; }
+
+#root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+button, input, select {
+  min-height: 2rem;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+button { display: inline-flex; align-items: center; gap: var(--space-1); }
+button, select, summary { cursor: pointer; }
+
+/* States, shared by every control. In order of precedence: hover, selected, active, disabled. */
+@media (hover: hover) {
+  button:hover, input:hover, select:hover { background: var(--surface-hover); }
+  summary:hover { text-decoration: underline; }
+}
+[aria-pressed='true'], [aria-pressed='true']:hover { background: var(--surface-selected); border-color: var(--foreground); }
+:is([aria-pressed='true'], button:active) .muted { color: inherit; }
+button:active, button[aria-pressed]:active, select:active { background: var(--surface-active); }
+[aria-disabled='true'] { opacity: 0.5; cursor: default; }
+button[aria-disabled='true']:is(:hover, :active) { background: var(--surface); }
+[aria-invalid='true'] { border-color: var(--danger); }
+::placeholder { color: var(--muted); opacity: 1; }
+
+.select { position: relative; display: inline-flex; align-items: center; }
+.select select { appearance: none; padding-right: 1.75rem; }
+.select .codicon { position: absolute; right: var(--space-2); pointer-events: none; }
+
+.icon-button { flex: none; justify-content: center; width: 1.75rem; min-height: 1.75rem; padding: 0; --surface: transparent; border-color: transparent; }
+
+label { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+.muted { color: var(--muted); }
+.codicon[class*='codicon-'] { font-size: 1.15em; vertical-align: text-bottom; }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--divider);
+}
+
+.toolbar h1 { font-size: var(--text-large); }
+.group { display: flex; gap: var(--space-2); }
+
+.message { padding: var(--space-3) var(--space-4); }
+.message.error { display: flex; align-items: flex-start; gap: var(--space-2); background: #5f1d1d; }
+.message.error span { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.error > .codicon { margin-top: 2px; }
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(17rem, 22vw, 24rem);
+}
+
+/* Preview: colors are set inline from the theme. */
+.preview { container-type: size; min-height: 0; background: #000; forced-color-adjust: none; }
+.preview [data-ids] { cursor: pointer; }
+/* Marks what a click would select. Has no specificity, so that focus and selection outlines win. */
+@media (hover: hover) {
+  :where(.preview [data-ids]:hover:not(:has([data-ids]:hover))) { outline: 1px dashed #f0f; outline-offset: -1px; }
+}
+/* Two tones, to stay visible on any theme. */
+.preview :focus-visible { outline: 2px solid #fff; outline-offset: 0; box-shadow: 0 0 0 4px #000; }
+.preview .code:focus-visible { outline-offset: -2px; box-shadow: inset 0 0 0 4px #000; }
+
+/* Briefly outlines everything that uses the selected color. Starts late so that holding an arrow key does not flicker. */
+@keyframes locate {
+  from, 60% { outline: 2px solid #f0f; outline-offset: -1px; }
+  to { outline: 2px solid transparent; outline-offset: -1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The same outline, without fading. */
+  @keyframes locate {
+    from, to { outline: 2px solid #f0f; outline-offset: -1px; }
+  }
+}
+
+.workbench {
+  height: 100%;
+  display: grid;
+  grid-template: 'title title title' auto 'activity side editor' minmax(0, 1fr) 'status status status' auto / 48px 12.5rem minmax(0, 1fr);
+  font-size: 0.8125rem;
+}
+/* Clip like VS Code does, rather than wrapping or spilling over neighbors. */
+.workbench > * { min-width: 0; overflow: hidden; }
+.title-bar, .tabs, .breadcrumb, .status-bar { flex: none; white-space: nowrap; overflow: hidden; }
+
+.title-bar { grid-area: title; padding: var(--space-1) var(--space-2); text-align: center; }
+.command-center { display: inline-block; width: 40%; min-width: min-content; border: 1px solid; border-radius: 4px; }
+
+.activity-bar { grid-area: activity; }
+.activity-bar > span { position: relative; display: grid; place-items: center; height: 44px; border-left: 2px solid transparent; }
+.activity-bar .codicon[class*='codicon-'] { font-size: 1.7em; }
+.badge { position: absolute; right: 6px; bottom: 6px; min-width: 16px; padding: 0 4px; border-radius: 8px; font-size: 10px; line-height: 16px; text-align: center; }
+
+.workbench > .side-bar { grid-area: side; overflow: auto; border-right: 1px solid; }
+.side-bar-title { padding: var(--space-2) var(--space-4); font-size: 0.6875rem; }
+.side-bar-section { padding: 2px var(--space-1); font-size: 0.6875rem; font-weight: bold; }
+.file { display: flex; align-items: center; gap: var(--space-1); padding: 1px var(--space-3) 1px var(--space-4); }
+.file > span { flex: 1; }
+.side-bar-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-4); }
+.field { padding: 1px var(--space-2); border: 1px solid transparent; border-radius: 2px; }
+
+.editor-group { grid-area: editor; display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; }
+.tab { flex: none; padding: 6px var(--space-3); border-right: 1px solid; }
+.tab.active { border-right: 0; border-top: 1px solid; }
+.breadcrumb { padding: 2px var(--space-4); font-size: var(--text-small); }
+
+.code { flex: 1; min-height: 6rem; margin: 0; overflow: auto; font: 0.8125rem/1.5 var(--mono); tab-size: 4; }
+.line { min-width: max-content; min-height: 1.5em; }
+.line-number { display: inline-block; width: 4em; padding-right: 1.5em; text-align: right; user-select: none; }
+
+.panel { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); padding: var(--space-2) var(--space-4) var(--space-3); border-top: 1px solid; font-size: var(--text-small); }
+.panel-title, .samples { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.panel-title { margin-bottom: var(--space-1); font-size: 0.6875rem; }
+.samples { font-family: var(--mono); }
+.samples + .samples { margin-top: var(--space-1); }
+.bordered { border: 1px solid; }
+
+.status-bar { grid-area: status; display: flex; gap: var(--space-2); border-top: 1px solid; font-size: var(--text-small); }
+.status-bar > span { padding: 2px var(--space-2); }
+
+/* Give the code priority when the preview is small. */
+@container (max-width: 35rem) {
+  .workbench { grid-template-columns: 48px 0 minmax(0, 1fr); }
+  .side-bar { display: none; }
+}
+@container (max-height: 27.5rem) {
+  .panel { display: none; }
+}
+
+/* Side panel */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-4) var(--space-4) 0;
+  border-left: 1px solid var(--divider);
+}
+
+.search { position: relative; }
+.search .codicon { position: absolute; top: 50%; left: var(--space-2); transform: translateY(-50%); color: var(--muted); }
+.search input { width: 100%; padding-left: 28px; }
+
+.color-list { flex: 1; min-height: 0; padding-bottom: var(--space-4); overflow: auto; scroll-padding-top: 2rem; }
+.color-list h2 { position: sticky; top: 0; padding: var(--space-1) var(--space-2); background: var(--background); }
+.color-list button { --surface: transparent; display: flex; gap: var(--space-2); width: 100%; min-height: 1.75rem; text-align: left; }
+.color-list button:not([aria-pressed='true']) { border-color: transparent; }
+.color-list button:focus-visible { outline-offset: -2px; }
+.color-list button > span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.swatch {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: linear-gradient(var(--swatch), var(--swatch)), repeating-conic-gradient(#777 0 25%, #bbb 0 50%) 0 / 8px 8px;
+  forced-color-adjust: none;
+}
+
+/* Color editor popover */
+.popover {
+  position: fixed;
+  z-index: 10;
+  width: min(20rem, 100vw - 16px);
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.6);
+}
+/* The dialog only holds focus as a starting point for the keyboard. */
+.popover:focus { outline: none; }
+
+.color-editor { display: grid; gap: var(--space-3); }
+.color-editor .title { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.color-editor h2 { font-size: var(--text-large); line-height: 1.3; overflow-wrap: anywhere; }
+
+.description { margin-top: calc(-1 * var(--space-2)); color: var(--muted); font-size: var(--text-small); }
+
+.related { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.related button { min-height: 1.75rem; font-size: var(--text-small); }
+
+.controls { display: grid; gap: var(--space-4); padding-top: var(--space-1); }
+.controls[inert] { opacity: 0.5; }
+.controls .react-colorful { width: 100%; height: clamp(120px, 24vh, 190px); forced-color-adjust: none; }
+.controls .react-colorful__interactive { cursor: pointer; }
+.controls .react-colorful__pointer { width: 20px; height: 20px; }
+.controls .react-colorful__interactive:focus-visible .react-colorful__pointer { outline: 3px solid var(--focus); outline-offset: 2px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.hex { width: 5.75rem; font-family: var(--mono); font-size: 0.8125rem; }
+.hex-error { order: 1; width: 100%; color: var(--danger); }
+
+.color-editor dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-1) var(--space-3); font-size: var(--text-small); }
+.color-editor dt { color: var(--muted); }
+.color-editor dd { overflow-wrap: anywhere; }
+.color-editor code { font-size: inherit; }
+.hint { display: flex; gap: var(--space-2); font-size: var(--text-small); }
+
+/* Tooltip. Stays behind the color editor, so that it never covers what is being edited. */
+.tooltip {
+  position: fixed;
+  z-index: 9;
+  display: grid;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: min(20rem, 100vw - 16px);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-small);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+}
+.tooltip p { overflow-wrap: anywhere; }
+.tooltip-title { display: flex; align-items: center; gap: var(--space-2); }
+.tooltip-title strong { font-size: var(--text); font-weight: 600; }
+.tooltip-title code { margin-left: auto; font-size: inherit; color: var(--muted); }
+
+/* Stacked layout. The preview stays in view so that color changes remain visible. */
+@media (max-width: 50rem) {
+  html { scroll-padding-top: calc(45dvh + var(--space-2)); }
+  #root { height: auto; min-height: 100dvh; }
+  main { display: block; }
+  .preview { position: sticky; top: 0; z-index: 1; height: 45dvh; }
+  .side-panel { border-left: 0; }
+  .color-list { flex: none; height: 60dvh; }
+}

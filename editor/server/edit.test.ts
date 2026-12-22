@@ -1,0 +1,127 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, test, type TestContext } from 'node:test';
+import { applyEdit, EditError } from './edit.ts';
+import { readState } from './state.ts';
+
+const BASE = `{
+  // Shared colors
+  "colors": {
+    "editor.background": "#222222", // main surface
+    "tab.border": "#333333"
+  }
+}
+`;
+const PARENT_METADATA = `{
+  // Parent theme
+  "type": "dark"
+}
+`;
+const PARENT_SYNTAX = `{
+  "tokenColors": [
+    { "scope": "strong", "settings": { "fontStyle": "bold" } },
+    { "scope": ["keyword"], "settings": { "foreground": "#aaaaaa" } } // keep me
+  ],
+  "semanticTokenColors": { "type": "#bbbbbb", "macro": { "foreground": "#cccccc" } }
+}
+`;
+
+const BACKGROUND = ['colors', 'editor.background'];
+const KEYWORD = ['tokenColors', 1, 'settings', 'foreground'];
+
+let root: string;
+
+beforeEach((t) => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-editor-'));
+  (t as TestContext).after(() => fs.rmSync(root, { recursive: true }));
+  const files = {
+    'package.json': JSON.stringify({
+      contributes: { themes: ['parent', 'child'].map((n) => ({ label: n, path: `./themes/gitpaulo_${n}.json` })) },
+    }),
+    'test_files/a.ts': 'let a = 1;',
+    'src/base/vscode-colors.json': BASE,
+    'src/parent/metadata.json': PARENT_METADATA,
+    'src/parent/syntax.json': PARENT_SYNTAX,
+    'src/child/metadata.json': '{ "extends": "parent" }\n',
+    'src/child/syntax.json': '{ "tokenColors": [{ "scope": "string", "settings": { "foreground": "#dddddd" } }] }\n',
+  };
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
+});
+
+const read = (file: string) => fs.readFileSync(path.join(root, 'src', file), 'utf8');
+const entry = (theme: string, id: string) => readState(root).themes.find((t) => t.name === theme)!.entries.find((e) => e.id === id)!;
+const rejects = (edit: object, status: number) =>
+  assert.throws(() => applyEdit(root, edit), (e) => e instanceof EditError && e.status === status);
+
+test('entries point at the file that defines them, including inherited ones', () => {
+  assert.deepEqual(entry('child', 'syntax:1'), { ...entry('parent', 'syntax:1'), file: 'parent/syntax.json', path: KEYWORD });
+  assert.equal(entry('child', 'syntax:2').file, 'child/syntax.json');
+  assert.deepEqual(entry('child', 'syntax:2').path, ['tokenColors', 0, 'settings', 'foreground']);
+  assert.equal(entry('child', 'ui:tab.border').file, 'base/vscode-colors.json');
+});
+
+test('changes only the color, keeping comments and formatting', () => {
+  applyEdit(root, { file: 'parent/syntax.json', path: KEYWORD, value: '#123456', expected: '#aaaaaa' });
+  assert.equal(read('parent/syntax.json'), PARENT_SYNTAX.replace('#aaaaaa', '#123456'));
+  assert.equal(entry('child', 'syntax:1').value, '#123456');
+});
+
+test('edits both forms of semantic color', () => {
+  for (const id of ['semantic:type', 'semantic:macro']) {
+    const { file, path, value } = entry('parent', id);
+    applyEdit(root, { file, path, value: '#123456', expected: value });
+    assert.equal(entry('parent', id).value, '#123456');
+  }
+});
+
+test('an override affects its theme and children only, and removing it restores the file', () => {
+  const override = { file: 'parent/metadata.json', path: BACKGROUND };
+  applyEdit(root, { ...override, value: '#00000080', expected: null });
+  assert.equal(entry('parent', 'ui:editor.background').file, 'parent/metadata.json');
+  assert.equal(entry('child', 'ui:editor.background').value, '#00000080');
+  assert.equal(read('base/vscode-colors.json'), BASE);
+
+  applyEdit(root, { ...override, value: null, expected: '#00000080' });
+  assert.equal(read('parent/metadata.json'), PARENT_METADATA);
+});
+
+test('removing an override that has no shared color can be undone', () => {
+  const metadata = '{\n  "colors": {\n    "badge.background": "#111111"\n  }\n}\n';
+  fs.writeFileSync(path.join(root, 'src/parent/metadata.json'), metadata);
+  const override = { file: 'parent/metadata.json', path: ['colors', 'badge.background'] };
+  applyEdit(root, { ...override, value: null, expected: '#111111' });
+  applyEdit(root, { ...override, value: '#111111', expected: null });
+  assert.equal(read('parent/metadata.json'), metadata);
+});
+
+test('tolerates empty sections', () => {
+  fs.writeFileSync(path.join(root, 'src/parent/metadata.json'), '{ "colors": null }');
+  assert.deepEqual(readState(root).problems, []);
+});
+
+test('refuses to overwrite a color that changed on disk', () => {
+  rejects({ file: 'base/vscode-colors.json', path: BACKGROUND, value: '#123456', expected: '#999999' }, 409);
+  rejects({ file: 'parent/metadata.json', path: BACKGROUND, value: '#123456', expected: '#222222' }, 409);
+  assert.equal(read('base/vscode-colors.json'), BASE);
+});
+
+test('rejects anything that is not a known color', () => {
+  const valid = { file: 'base/vscode-colors.json', path: BACKGROUND, value: '#123456', expected: '#222222' };
+  rejects({ ...valid, value: 'red' }, 400);
+  rejects({ ...valid, value: null }, 400);
+  rejects({ ...valid, file: '../package.json' }, 400);
+  rejects({ ...valid, path: ['colors', 'unknown.key'], expected: null }, 400);
+  rejects({ ...valid, file: 'parent/metadata.json', path: ['type'], expected: 'dark' }, 400);
+  rejects({ ...valid, file: 'parent/syntax.json', path: ['tokenColors', 1, 'scope', 0], expected: 'keyword' }, 400);
+  assert.throws(() => applyEdit(root, null), EditError);
+});
+
+test('refuses edits while the sources are invalid', () => {
+  fs.appendFileSync(path.join(root, 'src/child/syntax.json'), '}');
+  rejects({ file: 'base/vscode-colors.json', path: BACKGROUND, value: '#123456', expected: '#222222' }, 409);
+});

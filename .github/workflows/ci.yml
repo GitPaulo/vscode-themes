@@ -27,6 +27,10 @@ jobs:
             echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
             exit 1
           fi
+      - name: Check theme editor
+        run: |
+          npm run check -w editor
+          npm test -w editor
       # vsce runs `vscode:prepublish`, which builds and validates the themes.
       - name: Package VSIX
         run: npm run package

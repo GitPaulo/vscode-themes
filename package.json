@@ -29,7 +29,8 @@
     "vscode:prepublish": "npm run build",
     "prepackage": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\"",
     "package": "vsce package --out dist/",
-    "dev": "npm run package && bash scripts/install.sh dist/$npm_package_name-$npm_package_version.vsix"
+    "dev": "npm run package && bash scripts/install.sh dist/$npm_package_name-$npm_package_version.vsix",
+    "editor": "npm run dev -w editor"
   },
   "contributes": {
     "themes": [
@@ -68,5 +69,8 @@
   "devDependencies": {
     "@vscode/vsce": "^4.1.1",
     "jsonc-parser": "^3.3.1"
-  }
+  },
+  "workspaces": [
+    "editor"
+  ]
 }
