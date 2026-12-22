@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as jsonc from 'jsonc-parser';
-import { isHexColor } from '../../scripts/lib/themes.mjs';
-import { readState, type Target, type Theme } from './state.ts';
+import { isHexColor, type TokenRule } from '../../scripts/lib/themes.mjs';
+import { readState, scopesOf, type Theme } from './state.ts';
+import { samePath, type Target } from './target.ts';
 
 export interface Edit extends Target {
   /** New color, or `null` to remove a per-theme override or an added syntax rule. */
@@ -25,13 +26,13 @@ export function applyEdit(root: string, input: unknown): void {
   const { themes, problems } = readState(root);
   if (problems.length) throw new EditError(409, 'Fix the errors in src/ before editing colors.');
 
-  if (edit.scope !== undefined && (edit.expected === null || edit.value === null)) {
-    addOrRemoveRule(root, themes, edit);
+  if (edit.rule !== undefined) {
+    applyRuleEdit(root, themes, edit);
     return;
   }
 
   const override = isOverride(themes, edit);
-  if (!override && !themes.some((t) => t.entries.some((e) => sameTarget(e, edit)))) {
+  if (!override && !themes.some((t) => t.entries.some((e) => samePath(e, edit)))) {
     throw new EditError(400, `Not an editable color: ${edit.file} ${edit.path.join(' > ')}`);
   }
   if (edit.value === null && !override) throw new EditError(400, 'Only per-theme overrides can be removed.');
@@ -48,35 +49,41 @@ export function applyEdit(root: string, input: unknown): void {
 }
 
 function parseEdit(input: unknown): Edit {
-  const { file, path, scope, value, expected } = (input ?? {}) as Partial<Edit>;
+  const { file, path, rule, value, expected } = (input ?? {}) as Partial<Edit>;
   const validPath = Array.isArray(path) && path.every((p) => typeof p === 'string' || typeof p === 'number');
   if (typeof file !== 'string' || !validPath || (expected !== null && typeof expected !== 'string')) {
     throw new EditError(400, 'Malformed edit.');
   }
-  if (scope !== undefined && (typeof scope !== 'string' || !/^[\w+-]+(\.[\w+-]+)*$/.test(scope))) {
-    throw new EditError(400, `Invalid scope: ${scope}`);
-  }
+  if (rule !== undefined && typeof rule !== 'string') throw new EditError(400, 'Malformed edit.');
   if (value !== null && !isHexColor(value)) throw new EditError(400, `Invalid color: ${value}`);
-  return { file, path, scope, value: value as string | null, expected };
+  return { file, path, rule, value: value as string | null, expected };
 }
 
-/** Adds a syntax rule for one scope, or removes it again. Rules with more scopes or settings are left alone. */
-function addOrRemoveRule(root: string, themes: Theme[], { scope, value, ...edit }: Edit) {
-  const index = Number(edit.path[1]);
-  if (!themes.some((t) => t.newRule.file === edit.file) || !sameTarget(edit, { ...edit, path: ['tokenColors', index, 'settings', 'foreground'] })) {
-    throw new EditError(400, `Not a syntax rule: ${edit.file} ${edit.path.join(' > ')}`);
+/**
+ * Changes, adds or removes a syntax rule. It is found by its scopes, because its position may have changed since the
+ * client last saw it. Only a rule with a single scope and nothing but a color can be added or removed.
+ */
+function applyRuleEdit(root: string, themes: Theme[], { file: name, path: [section, position], rule, value, expected }: Edit) {
+  if (!themes.some((t) => t.newRule.file === name) || section !== 'tokenColors' || !Number.isInteger(position)) {
+    throw new EditError(400, `Not a syntax rule: ${name} ${rule}`);
   }
 
-  const file = path.join(root, 'src', edit.file);
+  const file = path.join(root, 'src', name);
   const text = fs.readFileSync(file, 'utf8');
-  const node = ruleNodes(text)[index];
-  const existing = node && jsonc.getNodeValue(node);
-  if (value !== null) {
-    if (existing?.scope === scope) throw changedOnDisk(edit.file);
-    fs.writeFileSync(file, insertRule(text, index, { scope, settings: { foreground: value } }));
-  } else {
-    if (JSON.stringify(existing) !== JSON.stringify({ scope, settings: { foreground: edit.expected } })) throw changedOnDisk(edit.file);
+  const rules: TokenRule[] = ruleNodes(text).map((node) => jsonc.getNodeValue(node));
+  const matches = [...rules.keys()].filter((i) => scopesOf(rules[i]) === rule && rules[i].settings?.foreground !== undefined);
+  const index = matches.find((i) => i === position) ?? matches[0];
+  if ((rules[index]?.settings.foreground ?? null) !== expected) throw changedOnDisk(name);
+
+  if (value === null) {
+    const isPlain = JSON.stringify(rules[index]) === JSON.stringify({ scope: rule, settings: { foreground: expected } });
+    if (!isPlain) throw new EditError(400, `This rule sets more than one color: ${rule}`);
     fs.writeFileSync(file, removeRule(text, index));
+  } else if (index !== undefined) {
+    fs.writeFileSync(file, setValue(text, ['tokenColors', index, 'settings', 'foreground'], value));
+  } else {
+    if (!/^[\w+-]+(\.[\w+-]+)*$/.test(rule!)) throw new EditError(400, `Invalid scope: ${rule}`);
+    fs.writeFileSync(file, insertRule(text, Number(position), { scope: rule, settings: { foreground: value } }));
   }
 }
 
@@ -87,8 +94,6 @@ function isOverride(themes: Theme[], { file, path: [section, key, ...rest] }: Ta
   const isMetadata = themes.some((t) => file === `${t.name}/metadata.json`);
   return isMetadata && section === 'colors' && typeof key === 'string' && rest.length === 0;
 }
-
-const sameTarget = (a: Target, b: Target) => a.file === b.file && JSON.stringify(a.path) === JSON.stringify(b.path);
 
 function valueAt(text: string, jsonPath: jsonc.JSONPath): unknown {
   const root = jsonc.parseTree(text, [], { allowTrailingComma: true });

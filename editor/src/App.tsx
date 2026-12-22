@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
 import type { Entry } from '../server/state.ts';
+import { findTarget, sameTarget, type Target } from '../server/target.ts';
 import { CodePreview } from './CodePreview.tsx';
 import { ColorEditor } from './ColorEditor.tsx';
 import { ColorList } from './ColorList.tsx';
@@ -8,7 +9,7 @@ import { Icon, Select } from './controls.tsx';
 import { highlight, languageOf, markerRules, type Token } from './highlight.ts';
 import { anchorOf, type Box } from './placement.ts';
 import { Popover } from './Popover.tsx';
-import { sameTarget, type Store } from './store.ts';
+import type { Store } from './store.ts';
 import { Locate, Tooltip } from './Tooltip.tsx';
 import { WorkbenchPreview } from './WorkbenchPreview.tsx';
 
@@ -17,8 +18,8 @@ interface Selection {
   scopes: string[];
   /** Entries used by the clicked element, if it is not a token. */
   ids: string[];
-  /** Set for a row of the color list, because the ids of syntax rules change when one is removed. */
-  label?: string;
+  /** The clicked row of the color list, if it is that. */
+  row?: Target;
   /** Which of the choices is open in the color editor. */
   index: number;
   anchor: Box;
@@ -48,7 +49,8 @@ export function App({ store, isDemo }: Props) {
   const choices = useMemo<Entry[]>(() => {
     if (!theme || !selection) return [];
     if (selection.scopes.length) return tokenChoices(theme, selection.scopes).choices;
-    return selection.ids.flatMap((id) => theme.entries.find((e) => e.id === id && (selection.label ?? e.label) === e.label) ?? []);
+    if (selection.row) return [findTarget(theme.entries, selection.row) ?? []].flat();
+    return selection.ids.flatMap((id) => theme.entries.find((e) => e.id === id) ?? []);
   }, [theme, selection]);
   const active = selection ? choices[selection.index] : undefined;
 
@@ -77,7 +79,13 @@ export function App({ store, isDemo }: Props) {
   function switchTheme(name: string) {
     setThemeName(name);
     // Tokens and UI colors mean the same in every theme; syntax rules do not.
-    if (selection?.label !== undefined) setSelection(null);
+    if (selection?.row?.rule !== undefined) setSelection(null);
+  }
+
+  function switchSample(name: string) {
+    setSampleName(name);
+    // The clicked token is no longer there.
+    if (selection?.scopes.length) close('outside');
   }
 
   function selectElement(target: Element, point?: { clientX: number; clientY: number }) {
@@ -91,7 +99,7 @@ export function App({ store, isDemo }: Props) {
 
   function selectEntry(entry: Entry, row: HTMLElement) {
     trigger.current = row;
-    setSelection({ scopes: [], ids: [entry.id], label: entry.label, index: 0, anchor: row.getBoundingClientRect() });
+    setSelection({ scopes: [], ids: [], row: entry, index: 0, anchor: row.getBoundingClientRect() });
   }
 
   /** Keyboard alternative to clicking a token: arrow keys move through the code, Enter opens the color. */
@@ -118,7 +126,7 @@ export function App({ store, isDemo }: Props) {
         <label>Theme <Select value={theme?.name} onChange={(e) => switchTheme(e.target.value)}>
           {state.themes.map((t) => <option key={t.name} value={t.name}>{t.label}</option>)}
         </Select></label>
-        <label>Sample <Select value={sample?.name} onChange={(e) => setSampleName(e.target.value)}>
+        <label>Sample <Select value={sample?.name} onChange={(e) => switchSample(e.target.value)}>
           {state.samples.map((s) => <option key={s.name}>{s.name}</option>)}
         </Select></label>
         {/* aria-disabled rather than disabled, so that using up the history does not drop keyboard focus. */}
@@ -157,7 +165,7 @@ export function App({ store, isDemo }: Props) {
             onClick={(e) => selectElement(e.target as Element, e)}
             onKeyDown={navigateTokens}
           >
-            {active && (active.scope !== undefined
+            {active && (active.isNew
               ? <Locate attribute="data-scopes" value={selection!.scopes.at(-1)!} />
               : <Locate attribute="data-ids" value={active.id} />)}
             <WorkbenchPreview fileName={sample.name} fileNames={state.samples.map((s) => s.name)}>

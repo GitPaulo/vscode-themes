@@ -1,5 +1,6 @@
 import type { Edit } from '../server/edit.ts';
-import type { EditorState, Target } from '../server/state.ts';
+import type { EditorState } from '../server/state.ts';
+import { findTarget, sameTarget, type Target } from '../server/target.ts';
 
 export interface Api {
   load(): Promise<EditorState>;
@@ -22,8 +23,6 @@ interface Change {
 }
 
 export type Store = ReturnType<typeof createStore>;
-
-export const sameTarget = (a: Target, b: Target) => a.file === b.file && a.path.join('\0') === b.path.join('\0');
 
 export function createStore(api: Api, saveDelay = 250) {
   let snapshot: Snapshot = { state: null, draft: null, error: null, canUndo: false, canRedo: false };
@@ -57,7 +56,7 @@ export function createStore(api: Api, saveDelay = 250) {
 
   async function submit(target: Target, value: string | null, expected: string | null) {
     try {
-      receive(await api.edit({ file: target.file, path: target.path, scope: target.scope, value, expected }));
+      receive(await api.edit({ file: target.file, path: target.path, rule: target.rule, value, expected }));
     } catch (e) {
       throw new Error(`${value ?? 'The change'} was not saved. ${e instanceof Error ? e.message : e}`);
     }
@@ -66,8 +65,13 @@ export function createStore(api: Api, saveDelay = 250) {
 
   function savedValue(target: Target) {
     const entries = snapshot.state?.themes.flatMap((t) => t.entries) ?? [];
-    // Rules move up when one is removed, so check that this is still the same one.
-    return entries.find((e) => sameTarget(e, target) && (!target.scope || e.label === target.scope))?.value ?? null;
+    return findTarget(entries, target)?.value ?? null;
+  }
+
+  /** New rules go last, also if others were added since this one was chosen. */
+  function atTheEnd(target: Target): Target {
+    const theme = snapshot.state?.themes.find((t) => t.newRule.file === target.file);
+    return theme && target.rule !== undefined ? { ...target, path: theme.newRule.path } : target;
   }
 
   /** Saves a color immediately. `null` removes a per-theme override or a syntax rule. */
@@ -76,8 +80,9 @@ export function createStore(api: Api, saveDelay = 250) {
     return enqueue(async () => {
       const before = savedValue(target);
       if (before !== value) {
-        await submit(target, value, before);
-        undoStack.push({ target, before, after: value });
+        const saved = before === null ? atTheEnd(target) : target;
+        await submit(saved, value, before);
+        undoStack.push({ target: saved, before, after: value });
         redoStack.length = 0;
       }
       const { draft } = snapshot;
@@ -94,7 +99,7 @@ export function createStore(api: Api, saveDelay = 250) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, saveDelay);
     // Nothing in the preview uses a new rule until it is saved, so do not wait.
-    if (isFirst && target.scope !== undefined) flush();
+    if (isFirst && target.rule !== undefined && savedValue(target) === null) flush();
   }
 
   function flush() {
@@ -133,6 +138,7 @@ export function createStore(api: Api, saveDelay = 250) {
     flush,
     undo: () => step(undoStack, redoStack, 'before', 'after'),
     redo: () => step(redoStack, undoStack, 'after', 'before'),
+    reportError: (error: string) => update({ error }),
     dismissError: () => update({ error: null }),
   };
 }

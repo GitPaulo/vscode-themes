@@ -1,14 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadThemes, type Origin, type ResolvedTheme, type TokenRule } from '../../scripts/lib/themes.mjs';
-
-/** A location in a theme source file. `file` is relative to `src/`. */
-export interface Target {
-  file: string;
-  path: (string | number)[];
-  /** Set for a syntax rule that is not in the file yet: the scope it will color. */
-  scope?: string;
-}
+import type { Target } from './target.ts';
 
 /** One editable color of a theme, together with where it is defined. */
 export interface Entry extends Target {
@@ -16,6 +9,8 @@ export interface Entry extends Target {
   kind: 'ui' | 'syntax' | 'semantic';
   label: string;
   value: string;
+  /** Set for a syntax rule that the theme does not have yet. */
+  isNew?: true;
 }
 
 export interface Theme {
@@ -51,6 +46,9 @@ export function readState(root: string): EditorState {
   }
 }
 
+/** Identifies a syntax rule. */
+export const scopesOf = (rule: TokenRule) => [rule.scope ?? []].flat().join(', ');
+
 function toTheme({ name, label, colors, tokenColors, semanticTokenColors, origins }: ResolvedTheme, root: string): Theme {
   const entries: Entry[] = [];
   const relative = (file: string) => path.relative(path.join(root, 'src'), file).split(path.sep).join('/');
@@ -60,8 +58,10 @@ function toTheme({ name, label, colors, tokenColors, semanticTokenColors, origin
   };
 
   tokenColors.forEach((rule, i) => {
-    const label = rule.name ?? [rule.scope ?? []].flat().join(', ');
-    add('syntax', i, label, rule.settings?.foreground, origins.tokenColors[i], 'settings', 'foreground');
+    const scopes = scopesOf(rule);
+    const count = entries.length;
+    add('syntax', i, rule.name ?? scopes, rule.settings?.foreground, origins.tokenColors[i], 'settings', 'foreground');
+    if (entries.length > count) entries[count].rule = scopes;
   });
   for (const [selector, style] of Object.entries(semanticTokenColors)) {
     const origin = origins.semanticTokenColors[selector];

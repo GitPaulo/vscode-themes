@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import type { Edit } from '../server/edit.ts';
-import type { EditorState } from '../server/state.ts';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test, type TestContext } from 'node:test';
+import { ROOT } from '../../scripts/lib/themes.mjs';
+import { applyEdit, type Edit } from '../server/edit.ts';
+import { readState, type EditorState } from '../server/state.ts';
 import { createStore } from './store.ts';
 
 const A = { file: 'a.json', path: ['colors', 'a'] };
@@ -123,29 +127,46 @@ test('a failed save does not discard a newer color', async () => {
   assert.equal(colors.b, '#00b');
 });
 
-test('removing a rule can be undone, although another rule took its place', async () => {
-  let rules = ['x', 'y'];
-  const target = (index: number) => ({ file: 't.json', path: ['tokenColors', index, 'settings', 'foreground'] });
-  const read = (): EditorState => ({
-    samples: [],
-    problems: [],
-    themes: [{
-      name: 't', label: 't', tokenColors: [], newRule: target(rules.length),
-      entries: rules.map((label, i) => ({ id: `syntax:${i}`, kind: 'syntax', label, value: '#000', ...target(i) })),
-    }],
-  });
+/** A store on a real theme folder, so that these cover the server too. */
+async function setupFiles(t: TestContext) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-editor-'));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  for (const name of ['src', 'test_files', 'package.json']) fs.cpSync(path.join(ROOT, name), path.join(root, name), { recursive: true });
   const store = createStore({
-    load: async () => read(),
-    edit: async ({ path, scope, value }) => {
-      rules = value === null ? rules.toSpliced(Number(path[1]), 1) : rules.toSpliced(Number(path[1]), 0, scope!);
-      return read();
+    load: async () => readState(root),
+    edit: async (edit) => {
+      applyEdit(root, edit);
+      return readState(root);
     },
   }, 60_000);
   await store.refresh();
-  await store.save({ ...target(0), scope: 'x' }, null);
-  assert.deepEqual(rules, ['y']);
+  const theme = () => store.getSnapshot().state!.themes.find((t) => t.name === 'minimal')!;
+  const color = (rule: string) => readState(root).themes.find((t) => t.name === 'minimal')!.entries.filter((e) => e.rule === rule).map((e) => e.value);
+  return { store, theme, color };
+}
+
+test('rules that are added in quick succession are all saved once', async (t) => {
+  const { store, theme, color } = await setupFiles(t);
+  // All start out at the same position, because none is saved yet when the next is chosen.
+  const { newRule } = theme();
+  for (const [rule, value] of [['test.x', '#111111'], ['test.x', '#222222'], ['test.y', '#333333'], ['test.x', '#444444'], ['test.y', '#555555']]) {
+    store.change({ ...newRule, rule }, value);
+  }
+  store.flush();
+  await store.refresh();
+  assert.deepEqual([color('test.x'), color('test.y'), store.getSnapshot().draft], [['#444444'], ['#555555'], null]);
+  assert.deepEqual(theme().tokenColors.slice(-2).map((r) => r.scope), ['test.x', 'test.y']);
+});
+
+test('changing a rule while an earlier one is removed changes the right one, and undo restores both', async (t) => {
+  const { store, theme, color } = await setupFiles(t);
+  const before = theme().tokenColors;
+  const string = theme().entries.find((e) => e.rule === 'string')!;
+  const last = theme().entries.findLast((e) => e.kind === 'syntax')!;
+  void store.save(string, null);
+  await store.save(last, '#123456');
+  assert.deepEqual([color('string'), color(last.rule!)], [[], ['#123456']]);
   await store.undo();
-  assert.deepEqual([rules, store.getSnapshot().error], [['x', 'y'], null]);
-  await store.redo();
-  assert.deepEqual(rules, ['y']);
+  await store.undo();
+  assert.deepEqual([theme().tokenColors, store.getSnapshot().error], [before, null]);
 });

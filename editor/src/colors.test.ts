@@ -21,12 +21,12 @@ test('a token offers its own rule and the color that applies without it', () => 
   const rules = [['keyword', 'storage'], ['string'], ['comment', 'string.regexp'], ['keyword.other.unit']];
   const theme = {
     tokenColors: rules.map((scope) => ({ scope, settings: { foreground: '#ffffff' } })),
-    entries: [...rules.map((scope, i) => ({ id: `syntax:${i}`, kind: 'syntax', label: scope.join(', ') })), { id: 'ui:editor.foreground', kind: 'ui', label: 'editor.foreground' }],
+    entries: [...rules.map((scope, i) => ({ id: `syntax:${i}`, kind: 'syntax', label: scope.join(', '), rule: scope.join(', ') })), { id: 'ui:editor.foreground', kind: 'ui', label: 'editor.foreground' }],
     newRule: { file: '', path: [] },
   } as unknown as Theme;
   const choose = (scope: string) => {
     const { choices, initial } = tokenChoices(theme, ['source.go', scope]);
-    return [choices.map((e) => (e.scope ? `new ${e.scope}` : e.label)), initial];
+    return [choices.map((e) => (e.isNew ? `new ${e.rule}` : e.label)), initial];
   };
   assert.deepEqual(choose('keyword.other.unit.go'), [['keyword.other.unit', 'keyword, storage'], 0]);
   assert.deepEqual(choose('keyword.control.go'), [['new keyword.control', 'keyword, storage'], 0]);

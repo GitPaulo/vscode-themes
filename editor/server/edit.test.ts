@@ -103,21 +103,21 @@ test('adds a syntax rule for one scope, and removing it restores the file', () =
   for (const theme of ['parent', 'child']) {
     const before = read(`${theme}/syntax.json`);
     const { newRule } = readState(root).themes.find((t) => t.name === theme)!;
-    const target = { ...newRule, scope: 'constant.numeric.hexadecimal' };
+    const target = { ...newRule, rule: 'constant.numeric.hexadecimal' };
     applyEdit(root, { ...target, value: '#123456', expected: null });
 
     const added = readState(root).themes.find((t) => t.name === theme)!;
     assert.deepEqual(added.tokenColors.at(-1), { scope: 'constant.numeric.hexadecimal', settings: { foreground: '#123456' } });
     assert.equal(added.entries.find((e) => e.label === 'constant.numeric.hexadecimal')!.value, '#123456');
     rejects({ ...target, value: '#654321', expected: null }, 409);
-    rejects({ ...target, scope: 'other', value: null, expected: '#123456' }, 409);
+    rejects({ ...target, rule: 'other', value: null, expected: '#123456' }, 409);
 
     applyEdit(root, { ...target, value: '#654321', expected: '#123456' });
     applyEdit(root, { ...target, value: null, expected: '#654321' });
     assert.equal(read(`${theme}/syntax.json`), before);
   }
-  rejects({ ...readState(root).themes[0].newRule, scope: 'a, b"', value: '#123456', expected: null }, 400);
-  rejects({ file: '../package.json', path: ['tokenColors', 0, 'settings', 'foreground'], scope: 'a', value: '#123456', expected: null }, 400);
+  rejects({ ...readState(root).themes[0].newRule, rule: 'a, b"', value: '#123456', expected: null }, 400);
+  rejects({ file: '../package.json', path: ['tokenColors', 0, 'settings', 'foreground'], rule: 'a', value: '#123456', expected: null }, 400);
 });
 
 test('removes a syntax rule from the middle, and puts it back in the same place', () => {
@@ -125,7 +125,7 @@ test('removes a syntax rule from the middle, and puts it back in the same place'
   const text = `{\n  "tokenColors": [\n${rule('a')},\n${rule('b')},\n    // about c\n${rule('c')}\n  ]\n}\n`;
   fs.writeFileSync(path.join(root, 'src/child/syntax.json'), text);
   for (const [index, scope] of ['a', 'b', 'c'].entries()) {
-    const target = { file: 'child/syntax.json', path: ['tokenColors', index, 'settings', 'foreground'], scope };
+    const target = { file: 'child/syntax.json', path: ['tokenColors', index, 'settings', 'foreground'], rule: scope };
     applyEdit(root, { ...target, value: null, expected: '#111111' });
     assert.ok(read('child/syntax.json').includes('// about c'));
     assert.deepEqual(readState(root).problems, []);
@@ -135,9 +135,19 @@ test('removes a syntax rule from the middle, and puts it back in the same place'
   }
 });
 
+test('finds a rule that has moved since the client last saw it', () => {
+  const { newRule } = readState(root).themes.find((t) => t.name === 'parent')!;
+  applyEdit(root, { ...newRule, rule: 'comment', value: '#111111', expected: null });
+  const outdated = { ...newRule, path: ['tokenColors', 0, 'settings', 'foreground'] };
+  applyEdit(root, { ...outdated, rule: 'keyword', value: '#222222', expected: '#aaaaaa' });
+  applyEdit(root, { ...outdated, rule: 'comment', value: '#333333', expected: '#111111' });
+  assert.deepEqual(readState(root).themes.find((t) => t.name === 'parent')!.tokenColors.map((r) => r.settings.foreground), [undefined, '#222222', '#333333']);
+  rejects({ ...outdated, rule: 'comment', value: '#444444', expected: null }, 409);
+});
+
 test('refuses to remove a rule with more than a scope and a color', () => {
-  const target = { file: 'parent/syntax.json', path: KEYWORD, scope: 'keyword', expected: '#aaaaaa' };
-  rejects({ ...target, value: null }, 409);
+  const target = { file: 'parent/syntax.json', path: KEYWORD, rule: 'keyword', expected: '#aaaaaa' };
+  rejects({ ...target, value: null }, 400);
   assert.equal(read('parent/syntax.json'), PARENT_SYNTAX);
 });
 
@@ -145,11 +155,11 @@ test('adds the first syntax rule to an empty theme', () => {
   for (const text of ['{}\n', '{ "tokenColors": [] }\n', '{ "tokenColors": [{ "scope": "a", "settings": {} }, /* , */ ] }\n']) {
     fs.writeFileSync(path.join(root, 'src/child/syntax.json'), text);
     const { newRule } = readState(root).themes.find((t) => t.name === 'child')!;
-    applyEdit(root, { ...newRule, scope: 'string', value: '#123456', expected: null });
+    applyEdit(root, { ...newRule, rule: 'string', value: '#123456', expected: null });
     const { problems, themes } = readState(root);
     assert.deepEqual(problems, []);
     assert.deepEqual(themes.find((t) => t.name === 'child')!.tokenColors.at(-1), { scope: 'string', settings: { foreground: '#123456' } });
-    applyEdit(root, { ...newRule, scope: 'string', value: null, expected: '#123456' });
+    applyEdit(root, { ...newRule, rule: 'string', value: null, expected: '#123456' });
     assert.deepEqual(readState(root).problems, []);
   }
 });

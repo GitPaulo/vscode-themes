@@ -81,15 +81,15 @@ export function tokenChoices(theme: Theme, scopes: string[]): { choices: Entry[]
   if (!current || !scope) return { choices: matching.slice(0, 1), initial: 0 };
 
   const names = [scope, scopes.at(-1)!];
-  if (current.kind === 'syntax' && names.includes(current.label)) return { choices: fallback ? [current, fallback] : [current], initial: 0 };
+  if (current.kind === 'syntax' && names.includes(current.rule!)) return { choices: fallback ? [current, fallback] : [current], initial: 0 };
 
-  const own: Entry = { ...theme.newRule, id: `syntax:${theme.tokenColors.length}`, kind: 'syntax', label: scope, scope, value: current.value };
-  return { choices: [own, current], initial: current.label.split(', ').some((name) => names.includes(name)) ? 1 : 0 };
+  const own: Entry = { ...theme.newRule, id: `syntax:${theme.tokenColors.length}`, kind: 'syntax', label: scope, rule: scope, value: current.value, isNew: true };
+  return { choices: [own, current], initial: current.rule?.split(', ').some((name) => names.includes(name)) ? 1 : 0 };
 }
 
 /** Whether an entry is a rule with nothing but one scope and a color, so that removing it loses nothing else. */
-export function isPlainRule(theme: Theme, { id, kind, label, value, scope }: Entry) {
-  if (kind !== 'syntax' || scope !== undefined || !/^[\w+-]+(\.[\w+-]+)*$/.test(label)) return false;
+export function isPlainRule(theme: Theme, { id, rule: scope, value, isNew }: Entry) {
+  if (scope === undefined || isNew || !/^[\w+-]+(\.[\w+-]+)*$/.test(scope)) return false;
   const rule = theme.tokenColors[Number(id.slice('syntax:'.length))];
-  return JSON.stringify(rule) === JSON.stringify({ scope: label, settings: { foreground: value } });
+  return JSON.stringify(rule) === JSON.stringify({ scope, settings: { foreground: value } });
 }

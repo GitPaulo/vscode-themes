@@ -37,8 +37,8 @@ test('the demo adds and removes syntax rules like the server does', async (t) =>
   };
   // `default` extends `minimal`, so a rule in the middle of `minimal` moves the rules of both.
   for (const { newRule } of original.themes) {
-    const last = { ...newRule, scope: 'test.last' };
-    const middle = { ...newRule, path: newRule.path.with(1, 1), scope: 'test.middle' };
+    const last = { ...newRule, rule: 'test.last' };
+    const middle = { ...newRule, path: newRule.path.with(1, 1), rule: 'test.middle' };
     if (Number(newRule.path[1]) < 1) continue;
     await both({ ...last, value: '#123456', expected: null });
     await both({ ...middle, value: '#654321', expected: null });
