@@ -33,7 +33,7 @@
         "support.type.primitive"
       ],
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#b9b3c5"
       }
     },
     {
@@ -94,6 +94,72 @@
       "scope": "keyword.other.unit.imaginary",
       "settings": {
         "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "storage.type.numeric.bigint",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "constant.other.character-class.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "constant.other.character-class.range.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "constant.character.numeric.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "punctuation.definition.character-class.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "keyword.operator.or.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "keyword.other.back-reference.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "constant.character.control.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "keyword.other",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "keyword.operator.negation.regexp",
+      "settings": {
+        "foreground": "#cdc168"
+      }
+    },
+    {
+      "scope": "keyword.control",
+      "settings": {
+        "foreground": "#9d97a9"
       }
     }
   ]
