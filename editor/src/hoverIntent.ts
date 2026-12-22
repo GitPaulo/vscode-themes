@@ -1,37 +1,54 @@
-/** Long enough not to get in the way while moving the pointer around. */
-export const SHOW_DELAY = 500;
-/** Also the time there is to move the pointer onto the tooltip. */
-export const SWITCH_DELAY = 200;
+/** How long the pointer has to rest. Moving across the preview should not show anything. */
+export const REST_DELAY = 500;
+/** Movement that still counts as resting, in pixels. Hands are never completely still. */
+export const REST_TOLERANCE = 6;
+
+interface Point {
+  clientX: number;
+  clientY: number;
+}
 
 /** Decides when hovering a target should show something. `onChange` gets the target to show, or `null` to hide it. */
 export function createHoverIntent<T>(onChange: (target: T | null) => void) {
-  /** What the pointer is on, whether or not it is shown. */
   let current: T | null = null;
   let shown: T | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** Where the pointer came to rest. */
+  let rest: Point | undefined;
 
   const show = (target: T | null) => {
+    timer = undefined;
     if (target === shown) return;
     shown = target;
     onChange(target);
   };
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => show(current), REST_DELAY);
+  };
 
   return {
-    /** Moving around within a target reports it repeatedly, which must not restart the delay. */
-    enter(target: T | null) {
+    /** Hides the previous target at once. Entering the same target repeatedly has no effect. */
+    enter(target: T | null, point?: Point) {
       if (target === current) return;
       current = target;
+      rest = point;
       clearTimeout(timer);
-      timer = setTimeout(() => show(target), shown ? SWITCH_DELAY : SHOW_DELAY);
+      show(null);
+      if (target !== null) wait();
     },
-    /** Keeps showing the same target, because the pointer moved onto the tooltip itself. */
-    hold() {
-      current = shown;
-      clearTimeout(timer);
+    /** Starts waiting again if the pointer has not come to rest yet. */
+    move(point: Point) {
+      if (timer === undefined) return;
+      if (rest && Math.hypot(point.clientX - rest.clientX, point.clientY - rest.clientY) <= REST_TOLERANCE) return;
+      rest = point;
+      wait();
     },
-    /** Hides now, but still shows a target that was just entered. */
-    hide: () => show(null),
-    /** Hides until another target, or the same one again, is entered. */
+    /** Hides what is shown, but still shows a target that was just entered. */
+    hide() {
+      if (shown !== null) show(null);
+    },
+    /** Hides until a target is entered again. */
     dismiss() {
       clearTimeout(timer);
       show(null);

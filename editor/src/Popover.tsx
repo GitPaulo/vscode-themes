@@ -3,7 +3,7 @@ import { placeBeside, type Box } from './placement.ts';
 import { useFloating } from './useFloating.ts';
 
 /** Clicking these either picks another color or is useful while a color is open. */
-const KEEPS_OPEN = '.popover, .tooltip, [data-ids], button, input, select, label';
+const KEEPS_OPEN = '.popover, [data-ids], button, input, select, label';
 
 interface Props {
   label: string;

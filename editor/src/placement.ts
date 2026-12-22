@@ -29,14 +29,30 @@ export const placeBeside: Place = (anchor, popover, viewport) => {
   return { left: clamp(anchor.left, maxLeft), top: clamp(top, maxTop) };
 };
 
-/** Above the anchor, or below it if there is no room, so that the rest of the line stays readable. */
-export const placeAbove: Place = (anchor, tooltip, viewport) => {
-  const above = anchor.top - GAP - tooltip.height;
-  return {
-    left: clamp(anchor.left, viewport.width - tooltip.width),
-    top: above >= GAP ? above : clamp(anchor.bottom + GAP, viewport.height - tooltip.height),
+/** Completely outside the anchor, so that a tooltip never hides what it describes or ends up under the pointer. */
+function placeOutside(sides: readonly ('above' | 'below' | 'left' | 'right')[]): Place {
+  return (anchor, tooltip, viewport) => {
+    const maxLeft = viewport.width - tooltip.width;
+    const maxTop = viewport.height - tooltip.height;
+    const left = clamp(anchor.left, maxLeft);
+    const top = clamp(anchor.top, maxTop);
+    const positions = {
+      above: { left, top: anchor.top - GAP - tooltip.height },
+      below: { left, top: anchor.bottom + GAP },
+      left: { left: anchor.left - GAP - tooltip.width, top },
+      right: { left: anchor.right + GAP, top },
+    };
+    const fits = sides.map((side) => positions[side])
+      .find((p) => p.left >= GAP && p.left <= maxLeft - GAP && p.top >= GAP && p.top <= maxTop - GAP);
+    // Only an anchor that fills the window leaves no room. The bottom right corner is the least in the way.
+    return fits ?? { left: clamp(maxLeft, maxLeft), top: clamp(maxTop, maxTop) };
   };
-};
+}
+
+/** For code and the workbench, where the rest of the line should stay readable. */
+export const placeAbove = placeOutside(['above', 'below', 'right', 'left']);
+/** For sidebars, whose other rows should stay readable. */
+export const placeAside = placeOutside(['left', 'right', 'below', 'above']);
 
 /** The element itself, or just the clicked point if the element is too large to sit next to. */
 export function anchorOf(element: Element, point?: { clientX: number; clientY: number }): Box {

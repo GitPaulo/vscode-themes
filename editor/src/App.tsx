@@ -142,7 +142,7 @@ export function App({ store }: { store: Store }) {
             </WorkbenchPreview>
           </section>
           <ColorList theme={theme} activeId={active?.id} colorOf={colorOf} onSelect={selectEntry} />
-          <Tooltip theme={theme} colorOf={colorOf} />
+          {!active && <Tooltip theme={theme} colorOf={colorOf} />}
         </main>
       )}
 

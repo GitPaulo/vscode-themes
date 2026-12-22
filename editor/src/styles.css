@@ -258,15 +258,15 @@ main {
 .color-editor code { font-size: inherit; }
 .hint { display: flex; gap: var(--space-2); font-size: var(--text-small); }
 
-/* Tooltip. Stays behind the color editor, so that it never covers what is being edited. */
+/* Tooltip. The pointer passes through it, so that it never gets in the way. */
 .tooltip {
   position: fixed;
   z-index: 9;
+  pointer-events: none;
   display: grid;
-  gap: var(--space-1);
   width: max-content;
-  max-width: min(20rem, 100vw - 16px);
-  padding: var(--space-2) var(--space-3);
+  max-width: min(17rem, 100vw - 16px);
+  padding: var(--space-1) var(--space-2);
   font-size: var(--text-small);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -275,7 +275,7 @@ main {
 }
 .tooltip p { overflow-wrap: anywhere; }
 .tooltip-title { display: flex; align-items: center; gap: var(--space-2); }
-.tooltip-title strong { font-size: var(--text); font-weight: 600; }
+.tooltip-title strong { font-weight: 600; }
 .tooltip-title code { margin-left: auto; font-size: inherit; color: var(--muted); }
 
 /* Stacked layout. The preview stays in view so that color changes remain visible. */
