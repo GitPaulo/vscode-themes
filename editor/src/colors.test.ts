@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import type { Theme } from '../server/state.ts';
-import { ownScope, tokenChoices } from './colors.ts';
+import { ROOT } from '../../scripts/lib/themes.mjs';
+import { readState, type Theme } from '../server/state.ts';
+import { matchingRules, ownScope, tokenChoices } from './colors.ts';
+import { highlight, languageOf, markerRules } from './highlight.ts';
 
 test('the own scope of a token applies to every language', () => {
   assert.equal(ownScope(['source.go', 'keyword.other.unit.hexadecimal.go']), 'keyword.other.unit.hexadecimal');
@@ -15,12 +17,33 @@ test('plain text and larger sections have no scope of their own', () => {
   assert.equal(ownScope([]), undefined);
 });
 
-test('a token offers its own rule first, unless its current rule already names it', () => {
-  const rule = (...scope: string[]) => ({ scope, settings: { foreground: '#ffffff' } });
-  const theme = { tokenColors: [rule('keyword', 'storage'), rule('string'), rule('comment', 'string.regexp')] } as unknown as Theme;
-  const choose = (id: string, scope: string) => tokenChoices(theme, id, ['source.go', scope]);
-  assert.deepEqual(choose('syntax:0', 'keyword.other.unit.go'), { ids: ['syntax:3', 'syntax:0'], newScope: 'keyword.other.unit' });
-  assert.deepEqual(choose('ui:editor.foreground', 'variable.other.go'), { ids: ['syntax:3', 'ui:editor.foreground'], newScope: 'variable.other' });
-  assert.deepEqual(choose('syntax:2', 'string.regexp.go'), { ids: ['syntax:2', 'syntax:3'], newScope: 'string.regexp' });
-  assert.deepEqual(choose('syntax:1', 'string.go'), { ids: ['syntax:1'] });
+test('a token offers its own rule and the color that applies without it', () => {
+  const rules = [['keyword', 'storage'], ['string'], ['comment', 'string.regexp'], ['keyword.other.unit']];
+  const theme = {
+    tokenColors: rules.map((scope) => ({ scope, settings: { foreground: '#ffffff' } })),
+    entries: [...rules.map((scope, i) => ({ id: `syntax:${i}`, kind: 'syntax', label: scope.join(', ') })), { id: 'ui:editor.foreground', kind: 'ui', label: 'editor.foreground' }],
+    newRule: { file: '', path: [] },
+  } as unknown as Theme;
+  const choose = (scope: string) => {
+    const { choices, initial } = tokenChoices(theme, ['source.go', scope]);
+    return [choices.map((e) => (e.scope ? `new ${e.scope}` : e.label)), initial];
+  };
+  assert.deepEqual(choose('keyword.other.unit.go'), [['keyword.other.unit', 'keyword, storage'], 0]);
+  assert.deepEqual(choose('keyword.control.go'), [['new keyword.control', 'keyword, storage'], 0]);
+  assert.deepEqual(choose('string.go'), [['string', 'editor.foreground'], 0]);
+  assert.deepEqual(choose('string.regexp.go'), [['new string.regexp', 'comment, string.regexp'], 1]);
+  assert.deepEqual(choose('variable.go'), [['new variable', 'editor.foreground'], 0]);
+  assert.deepEqual(choose('meta.block.go'), [['editor.foreground'], 0]);
+});
+
+test('the first matching rule is the one that colors the token', async () => {
+  const { themes, samples } = readState(ROOT);
+  for (const { name, tokenColors } of themes) {
+    for (const sample of samples) {
+      const lines = await highlight(sample.code, languageOf(sample.name), markerRules(tokenColors));
+      for (const { text, rule, scopes } of lines.flat()) {
+        if (text.trim()) assert.equal(matchingRules(tokenColors, scopes)[0] ?? null, rule, `${name} / ${sample.name}: ${text} (${scopes.join(' ')})`);
+      }
+    }
+  }
 });

@@ -1,5 +1,5 @@
 import type { Edit } from '../server/edit.ts';
-import type { EditorState, Theme } from '../server/state.ts';
+import type { EditorState, Entry, Target, Theme } from '../server/state.ts';
 import { sameTarget, type Api } from './store.ts';
 
 /** Stands in for the server on the published site: colors can be changed and undone, but only in this tab. */
@@ -24,23 +24,27 @@ export function createDemoApi(load: () => Promise<EditorState>): Api {
 function applyEdit(theme: Theme, { value, expected, ...target }: Edit): Theme {
   const { entries, tokenColors, newRule } = theme;
   const { scope, file, path } = target;
-  const isOwn = newRule.file === file;
-  const next = (offset: number) => ({ file, path: ['tokenColors', Number(path[1]) + offset, 'settings', 'foreground'] });
+  if (scope === undefined || (value !== null && expected !== null)) {
+    return { ...theme, entries: entries.map((e) => (sameTarget(e, target) ? { ...e, value: value ?? e.value } : e)) };
+  }
 
-  if (scope !== undefined && expected === null && value !== null) {
-    // Unlike the real editor, this does not pass the rule on to themes that extend this one.
-    if (!isOwn) return theme;
-    const id = `syntax:${tokenColors.length}`;
-    return {
-      ...theme,
-      tokenColors: [...tokenColors, { scope, settings: { foreground: value } }],
-      entries: [...entries, { id, kind: 'syntax', label: scope, value, file, path }],
-      newRule: next(1),
-    };
-  }
-  if (value === null) {
-    if (!isOwn) return theme;
-    return { ...theme, tokenColors: tokenColors.slice(0, -1), entries: entries.filter((e) => !sameTarget(e, target)), newRule: next(0) };
-  }
-  return { ...theme, entries: entries.map((e) => (sameTarget(e, target) ? { ...e, value } : e)) };
+  // Adding or removing a rule moves the ones after it, in this theme and in those that extend it.
+  const ruleIndex = (e: Entry) => Number(e.id.slice('syntax:'.length));
+  const sibling = entries.find((e) => e.kind === 'syntax' && e.file === file);
+  const offset = newRule.file === file ? tokenColors.length - Number(newRule.path[1]) : sibling && ruleIndex(sibling) - Number(sibling.path[1]);
+  if (offset === undefined) return theme;
+
+  const index = offset + Number(path[1]);
+  const by = value === null ? -1 : 1;
+  const move = <T extends Target>(t: T): T => (t.file === file ? { ...t, path: t.path.with(1, Number(t.path[1]) + by) } : t);
+  const before = entries.filter((e) => e.kind === 'syntax' && ruleIndex(e) < index);
+  const after = entries.slice(before.length + (value === null ? 1 : 0))
+    .map((e) => (e.kind === 'syntax' ? { ...move(e), id: `syntax:${ruleIndex(e) + by}` } : e));
+  const added: Entry[] = value === null ? [] : [{ id: `syntax:${index}`, kind: 'syntax', label: scope, value, file, path }];
+  return {
+    ...theme,
+    tokenColors: value === null ? tokenColors.toSpliced(index, 1) : tokenColors.toSpliced(index, 0, { scope, settings: { foreground: value } }),
+    entries: [...before, ...added, ...after],
+    newRule: move(newRule),
+  };
 }

@@ -66,10 +66,11 @@ export function createStore(api: Api, saveDelay = 250) {
 
   function savedValue(target: Target) {
     const entries = snapshot.state?.themes.flatMap((t) => t.entries) ?? [];
-    return entries.find((e) => sameTarget(e, target))?.value ?? null;
+    // Rules move up when one is removed, so check that this is still the same one.
+    return entries.find((e) => sameTarget(e, target) && (!target.scope || e.label === target.scope))?.value ?? null;
   }
 
-  /** Saves a color immediately. `null` removes a per-theme override. */
+  /** Saves a color immediately. `null` removes a per-theme override or a syntax rule. */
   function save(target: Target, value: string | null) {
     flush();
     return enqueue(async () => {

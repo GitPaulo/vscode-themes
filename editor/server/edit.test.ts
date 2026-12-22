@@ -120,6 +120,27 @@ test('adds a syntax rule for one scope, and removing it restores the file', () =
   rejects({ file: '../package.json', path: ['tokenColors', 0, 'settings', 'foreground'], scope: 'a', value: '#123456', expected: null }, 400);
 });
 
+test('removes a syntax rule from the middle, and puts it back in the same place', () => {
+  const rule = (scope: string) => `    {\n      "scope": "${scope}",\n      "settings": {\n        "foreground": "#111111"\n      }\n    }`;
+  const text = `{\n  "tokenColors": [\n${rule('a')},\n${rule('b')},\n    // about c\n${rule('c')}\n  ]\n}\n`;
+  fs.writeFileSync(path.join(root, 'src/child/syntax.json'), text);
+  for (const [index, scope] of ['a', 'b', 'c'].entries()) {
+    const target = { file: 'child/syntax.json', path: ['tokenColors', index, 'settings', 'foreground'], scope };
+    applyEdit(root, { ...target, value: null, expected: '#111111' });
+    assert.ok(read('child/syntax.json').includes('// about c'));
+    assert.deepEqual(readState(root).problems, []);
+    applyEdit(root, { ...target, value: '#111111', expected: null });
+    assert.deepEqual(readState(root).themes.find((t) => t.name === 'child')!.tokenColors.slice(-3).map((r) => r.scope), ['a', 'b', 'c']);
+    if (scope === 'a') assert.equal(read('child/syntax.json'), text);
+  }
+});
+
+test('refuses to remove a rule with more than a scope and a color', () => {
+  const target = { file: 'parent/syntax.json', path: KEYWORD, scope: 'keyword', expected: '#aaaaaa' };
+  rejects({ ...target, value: null }, 409);
+  assert.equal(read('parent/syntax.json'), PARENT_SYNTAX);
+});
+
 test('adds the first syntax rule to an empty theme', () => {
   for (const text of ['{}\n', '{ "tokenColors": [] }\n', '{ "tokenColors": [{ "scope": "a", "settings": {} }, /* , */ ] }\n']) {
     fs.writeFileSync(path.join(root, 'src/child/syntax.json'), text);

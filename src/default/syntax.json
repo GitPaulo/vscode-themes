@@ -33,7 +33,73 @@
         "support.type.primitive"
       ],
       "settings": {
-        "foreground": "#8a8a8a"
+        "foreground": "#ffffff"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.hexadecimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.binary",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.exponent.decimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.octal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.exponent.hexadecimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.operator.plus.exponent.decimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.operator.plus.exponent.hexadecimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.operator.minus.exponent.decimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.operator.minus.exponent.hexadecimal",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.other.unit.imaginary",
+      "settings": {
+        "foreground": "#8BB4D8"
+      }
+    },
+    {
+      "scope": "keyword.package",
+      "settings": {
+        "foreground": "#9c9797"
       }
     }
   ]

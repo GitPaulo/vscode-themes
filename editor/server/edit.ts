@@ -60,22 +60,23 @@ function parseEdit(input: unknown): Edit {
   return { file, path, scope, value: value as string | null, expected };
 }
 
-/** Adds a syntax rule for one scope at the end of a theme, or removes it again. */
+/** Adds a syntax rule for one scope, or removes it again. Rules with more scopes or settings are left alone. */
 function addOrRemoveRule(root: string, themes: Theme[], { scope, value, ...edit }: Edit) {
-  const file = path.join(root, 'src', edit.file);
-  const theme = themes.find((t) => t.newRule.file === edit.file);
-  if (!theme) throw new EditError(400, `Not a theme file: ${edit.file}`);
+  const index = Number(edit.path[1]);
+  if (!themes.some((t) => t.newRule.file === edit.file) || !sameTarget(edit, { ...edit, path: ['tokenColors', index, 'settings', 'foreground'] })) {
+    throw new EditError(400, `Not a syntax rule: ${edit.file} ${edit.path.join(' > ')}`);
+  }
 
+  const file = path.join(root, 'src', edit.file);
   const text = fs.readFileSync(file, 'utf8');
+  const node = ruleNodes(text)[index];
+  const existing = node && jsonc.getNodeValue(node);
   if (value !== null) {
-    if (!sameTarget(theme.newRule, edit)) throw changedOnDisk(edit.file);
-    fs.writeFileSync(file, appendRule(text, { scope, settings: { foreground: value } }));
+    if (existing?.scope === scope) throw changedOnDisk(edit.file);
+    fs.writeFileSync(file, insertRule(text, index, { scope, settings: { foreground: value } }));
   } else {
-    const rules = ruleNodes(text);
-    const last = rules.at(-1);
-    const isSame = last && JSON.stringify(jsonc.getNodeValue(last)) === JSON.stringify({ scope, settings: { foreground: edit.expected } });
-    if (!isSame || rules.length - 1 !== edit.path[1]) throw changedOnDisk(edit.file);
-    fs.writeFileSync(file, removeLastRule(text));
+    if (JSON.stringify(existing) !== JSON.stringify({ scope, settings: { foreground: edit.expected } })) throw changedOnDisk(edit.file);
+    fs.writeFileSync(file, removeRule(text, index));
   }
 }
 
@@ -101,27 +102,37 @@ function ruleNodes(text: string): jsonc.Node[] {
 
 const endOf = (node: jsonc.Node) => node.offset + node.length;
 
-// jsonc.modify reformats the previous item and drops its comment when it changes the end of an array, so the next two
-// only touch the text of the last rule and the comma before it.
+// jsonc.modify reformats the neighboring items of an array and drops their comments, so these two only touch the text
+// of one rule and its comma.
 
-function appendRule(text: string, rule: object) {
-  const last = ruleNodes(text).at(-1);
+function insertRule(text: string, index: number, rule: object) {
+  const nodes = ruleNodes(text);
+  const last = nodes.at(-1);
   if (!last) return setValue(text, ['tokenColors'], [rule]);
 
-  const array = last.parent!;
-  const between = text.slice(endOf(last), endOf(array) - 1);
+  const added = JSON.stringify(rule, null, 2).replaceAll('\n', '\n    ');
+  const next = nodes[index];
+  if (next) return `${text.slice(0, next.offset)}${added},\n    ${text.slice(next.offset)}`;
+
+  const endOfArray = endOf(last.parent!) - 1;
+  const between = text.slice(endOf(last), endOfArray);
   const hasComma = jsonc.stripComments(between).includes(',');
   const kept = between.trimEnd();
-  const added = JSON.stringify(rule, null, 2).replaceAll('\n', '\n    ');
-  return `${text.slice(0, endOf(last))}${hasComma ? '' : ','}${kept}\n    ${added}${between.slice(kept.length)}${text.slice(endOf(array) - 1)}`;
+  return `${text.slice(0, endOf(last))}${hasComma ? '' : ','}${kept}\n    ${added}${between.slice(kept.length)}${text.slice(endOfArray)}`;
 }
 
-function removeLastRule(text: string) {
-  const [previous, last] = ruleNodes(text).slice(-2);
-  if (!last) return setValue(text, ['tokenColors'], []);
+function removeRule(text: string, index: number) {
+  const nodes = ruleNodes(text);
+  const [previous, node, next] = [nodes[index - 1], nodes[index], nodes[index + 1]];
+  if (next) {
+    // Comments between the rules may belong to the next one, so keep them.
+    const between = text.slice(endOf(node), next.offset).replace(',', '').trimStart();
+    return text.slice(0, node.offset) + between + text.slice(next.offset);
+  }
+  if (!previous) return setValue(text, ['tokenColors'], []);
 
-  const between = text.slice(endOf(previous), last.offset).trimEnd();
-  return text.slice(0, endOf(previous)) + (between.startsWith(',') ? between.slice(1) : between) + text.slice(endOf(last));
+  const between = text.slice(endOf(previous), node.offset).trimEnd();
+  return text.slice(0, endOf(previous)) + (between.startsWith(',') ? between.slice(1) : between) + text.slice(endOf(node));
 }
 
 function setValue(text: string, jsonPath: jsonc.JSONPath, value: unknown) {

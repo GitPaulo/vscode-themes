@@ -122,3 +122,30 @@ test('a failed save does not discard a newer color', async () => {
   await store.refresh();
   assert.equal(colors.b, '#00b');
 });
+
+test('removing a rule can be undone, although another rule took its place', async () => {
+  let rules = ['x', 'y'];
+  const target = (index: number) => ({ file: 't.json', path: ['tokenColors', index, 'settings', 'foreground'] });
+  const read = (): EditorState => ({
+    samples: [],
+    problems: [],
+    themes: [{
+      name: 't', label: 't', tokenColors: [], newRule: target(rules.length),
+      entries: rules.map((label, i) => ({ id: `syntax:${i}`, kind: 'syntax', label, value: '#000', ...target(i) })),
+    }],
+  });
+  const store = createStore({
+    load: async () => read(),
+    edit: async ({ path, scope, value }) => {
+      rules = value === null ? rules.toSpliced(Number(path[1]), 1) : rules.toSpliced(Number(path[1]), 0, scope!);
+      return read();
+    },
+  }, 60_000);
+  await store.refresh();
+  await store.save({ ...target(0), scope: 'x' }, null);
+  assert.deepEqual(rules, ['y']);
+  await store.undo();
+  assert.deepEqual([rules, store.getSnapshot().error], [['x', 'y'], null]);
+  await store.redo();
+  assert.deepEqual(rules, ['y']);
+});

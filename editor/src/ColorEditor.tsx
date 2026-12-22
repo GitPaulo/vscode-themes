@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { HexAlphaColorPicker } from 'react-colorful';
 import type { Entry, Theme } from '../server/state.ts';
-import { shorten } from './colors.ts';
+import { isPlainRule, shorten } from './colors.ts';
 import { Icon, Swatch } from './controls.tsx';
 import { describeEntry } from './descriptions.ts';
 import { sameTarget, type Store } from './store.ts';
@@ -11,8 +11,8 @@ interface Props {
   themes: Theme[];
   theme: Theme;
   entry: Entry;
-  /** All colors of the clicked element, including `entry`. */
-  related: Entry[];
+  /** What can be edited for the clicked element, including `entry`. */
+  choices: Entry[];
   /** TextMate scopes of the clicked token. */
   scopes: string[];
   isPreviewed: boolean;
@@ -24,7 +24,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function ColorEditor({ store, themes, theme, entry, related, scopes, isPreviewed, disabled, canOverride, colorOf, onSwitch, onClose }: Props) {
+export function ColorEditor({ store, themes, theme, entry, choices, scopes, isPreviewed, disabled, canOverride, colorOf, onSwitch, onClose }: Props) {
   const color = colorOf(entry);
   const affected = themes.filter((t) => t.entries.some((e) => sameTarget(e, entry)));
   const override = { file: `${theme.name}/metadata.json`, path: ['colors', entry.label] };
@@ -41,9 +41,9 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
       </div>
       {description && <p className="description">{description}</p>}
 
-      {related.length > 1 && (
+      {choices.length > 1 && (
         <div className="related" role="group" aria-label="Colors of the selected element">
-          {related.map((e) => (
+          {choices.map((e) => (
             <button key={e.id} aria-pressed={e === entry} onClick={() => onSwitch(e)}>
               {e.scope === undefined ? <Swatch color={colorOf(e)} /> : <Icon name="add" />} <ChoiceLabel label={e.label} />
             </button>
@@ -58,6 +58,13 @@ export function ColorEditor({ store, themes, theme, entry, related, scopes, isPr
           {canOverride && entry.kind === 'ui' && (isOverride
             ? <button onClick={() => store.save(override, null)}><Icon name="trash" /> Remove override</button>
             : <button onClick={() => store.save(override, color)}><Icon name="add" /> Override in {theme.name}</button>)}
+          {isPlainRule(theme, entry) && (
+            <button onClick={(e) => {
+              // This button goes away with the rule, so keep the keyboard focus in the dialog.
+              e.currentTarget.closest<HTMLElement>('[role=dialog]')?.focus();
+              void store.save({ file: entry.file, path: entry.path, scope: entry.label }, null);
+            }}><Icon name="trash" /> Remove rule</button>
+          )}
         </div>
       </div>
 

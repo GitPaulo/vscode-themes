@@ -3,7 +3,7 @@ import type { Entry } from '../server/state.ts';
 import { CodePreview } from './CodePreview.tsx';
 import { ColorEditor } from './ColorEditor.tsx';
 import { ColorList } from './ColorList.tsx';
-import { cssVariable, newRuleId, tokenChoices } from './colors.ts';
+import { cssVariable, tokenChoices } from './colors.ts';
 import { Icon, Select } from './controls.tsx';
 import { highlight, languageOf, markerRules, type Token } from './highlight.ts';
 import { anchorOf, type Box } from './placement.ts';
@@ -13,12 +13,14 @@ import { Locate, Tooltip } from './Tooltip.tsx';
 import { WorkbenchPreview } from './WorkbenchPreview.tsx';
 
 interface Selection {
-  /** Entries used by the clicked element; the editor offers all of them. */
-  ids: string[];
-  activeId: string;
+  /** The clicked token, whose choices depend on the theme. Empty for anything else. */
   scopes: string[];
-  /** Offers a rule for this scope, which the theme does not have yet. */
-  newScope?: string;
+  /** Entries used by the clicked element, if it is not a token. */
+  ids: string[];
+  /** Set for a row of the color list, because the ids of syntax rules change when one is removed. */
+  label?: string;
+  /** Which of the choices is open in the color editor. */
+  index: number;
   anchor: Box;
 }
 
@@ -31,7 +33,7 @@ interface Props {
 export function App({ store, isDemo }: Props) {
   const { state, draft, error, canUndo, canRedo } = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [themeName, setThemeName] = useState('default');
-  const [sampleName, setSampleName] = useState('ts.ts');
+  const [sampleName, setSampleName] = useState('go.go');
   const [selection, setSelection] = useState<Selection | null>(null);
   const [isPreviewed, setIsPreviewed] = useState(true);
   const main = useRef<HTMLElement>(null);
@@ -43,13 +45,12 @@ export function App({ store, isDemo }: Props) {
   const sample = state?.samples.find((s) => s.name === sampleName) ?? state?.samples[0];
   const markers = useMemo(() => theme && markerRules(theme.tokenColors), [theme]);
   const lines = useHighlighted(sample?.name, sample?.code, markers);
-  const newEntry = useMemo<Entry | undefined>(() => {
-    if (!theme || !selection?.newScope) return undefined;
-    const current = theme.entries.find((e) => e.id !== newRuleId(theme) && selection.ids.includes(e.id));
-    return { ...theme.newRule, id: newRuleId(theme), kind: 'syntax', label: selection.newScope, scope: selection.newScope, value: current?.value ?? '#ffffff' };
+  const choices = useMemo<Entry[]>(() => {
+    if (!theme || !selection) return [];
+    if (selection.scopes.length) return tokenChoices(theme, selection.scopes).choices;
+    return selection.ids.flatMap((id) => theme.entries.find((e) => e.id === id && (selection.label ?? e.label) === e.label) ?? []);
   }, [theme, selection]);
-  const findEntry = (id?: string) => theme?.entries.find((e) => e.id === id) ?? (newEntry?.id === id ? newEntry : undefined);
-  const active = findEntry(selection?.activeId);
+  const active = selection ? choices[selection.index] : undefined;
 
   useUndoShortcuts(store);
 
@@ -75,23 +76,22 @@ export function App({ store, isDemo }: Props) {
 
   function switchTheme(name: string) {
     setThemeName(name);
-    // UI colors mean the same in every theme; syntax rules do not.
-    if (!selection?.activeId.startsWith('ui:')) setSelection(null);
+    // Tokens and UI colors mean the same in every theme; syntax rules do not.
+    if (selection?.label !== undefined) setSelection(null);
   }
 
   function selectElement(target: Element, point?: { clientX: number; clientY: number }) {
     const element = target.closest<HTMLElement>('[data-ids]');
-    const currentIds = element?.dataset.ids?.split(' ') ?? [];
-    if (!theme || !element || !currentIds.length) return;
+    if (!theme || !element) return;
     const scopes = element.dataset.scopes?.split(' ') ?? [];
-    const { ids, newScope } = scopes.length ? tokenChoices(theme, currentIds[0], scopes) : { ids: currentIds };
+    const index = scopes.length ? tokenChoices(theme, scopes).initial : 0;
     trigger.current = element;
-    setSelection({ ids, activeId: ids[0], scopes, newScope, anchor: anchorOf(element, point) });
+    setSelection({ scopes, ids: element.dataset.ids?.split(' ') ?? [], index, anchor: anchorOf(element, point) });
   }
 
   function selectEntry(entry: Entry, row: HTMLElement) {
     trigger.current = row;
-    setSelection({ ids: [entry.id], activeId: entry.id, scopes: [], anchor: row.getBoundingClientRect() });
+    setSelection({ scopes: [], ids: [entry.id], label: entry.label, index: 0, anchor: row.getBoundingClientRect() });
   }
 
   /** Keyboard alternative to clicking a token: arrow keys move through the code, Enter opens the color. */
@@ -157,7 +157,7 @@ export function App({ store, isDemo }: Props) {
             onClick={(e) => selectElement(e.target as Element, e)}
             onKeyDown={navigateTokens}
           >
-            {active && (active === newEntry
+            {active && (active.scope !== undefined
               ? <Locate attribute="data-scopes" value={selection!.scopes.at(-1)!} />
               : <Locate attribute="data-ids" value={active.id} />)}
             <WorkbenchPreview fileName={sample.name} fileNames={state.samples.map((s) => s.name)}>
@@ -176,13 +176,13 @@ export function App({ store, isDemo }: Props) {
             themes={state.themes}
             theme={theme}
             entry={active}
-            related={selection.ids.flatMap((id) => findEntry(id) ?? [])}
+            choices={choices}
             scopes={selection.scopes}
             isPreviewed={isPreviewed}
             disabled={state.problems.length > 0}
             canOverride={!isDemo}
             colorOf={colorOf}
-            onSwitch={(e) => setSelection({ ...selection, activeId: e.id })}
+            onSwitch={(e) => setSelection({ ...selection, index: choices.indexOf(e) })}
             onClose={() => close('escape')}
           />
         </Popover>

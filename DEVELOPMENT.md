@@ -16,7 +16,7 @@ src/
 
 There are two ways to see changes live, and they work together:
 
-- **In the browser:** `npm run editor`. Hover over anything to see what it is, or click it to change its color. The right file is saved for you. If the theme has no rule for exactly what you clicked, choosing a color adds one, and the broader rule that colors it now is one click away. With the keyboard, focus the code, move with the left and right arrow keys, and press Enter.
+- **In the browser:** `npm run editor`. Hover over anything to see what it is, or click it to change its color. The right file is saved for you. If the theme has no rule for exactly what you clicked, choosing a color adds one, and the broader rule that colors it now is one click away. **Remove rule** goes back to the broader one. With the keyboard, focus the code, move with the left and right arrow keys, and press Enter.
 - **In VS Code:** press <kbd>F5</kbd>. This is the only way to check semantic colors, which need a language server.
 
 Every push to `main` publishes the editor to [GitHub Pages](https://gitpaulo.github.io/vscode-themes/) as a demo that cannot save.
