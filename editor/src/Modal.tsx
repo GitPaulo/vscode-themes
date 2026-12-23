@@ -28,6 +28,12 @@ export function Modal({ title, isAlert, onClose, children }: Props) {
       role={isAlert ? 'alertdialog' : undefined}
       aria-labelledby={id}
       onClose={(e) => !e.currentTarget.open && onClose()}
+      onKeyDown={(e) => {
+        // Browsers do this too, but embedded ones not always.
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        onClose();
+      }}
     >
       <h2 id={id}>{title}</h2>
       {children}
