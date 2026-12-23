@@ -63,6 +63,21 @@
         "label": "GitPaulo Gruvbox",
         "uiTheme": "vs-dark",
         "path": "./themes/gitpaulo_gruvbox.json"
+      },
+      {
+        "label": "GitPaulo Monokai",
+        "uiTheme": "vs-dark",
+        "path": "./themes/gitpaulo_monokai.json"
+      },
+      {
+        "label": "GitPaulo Nord",
+        "uiTheme": "vs-dark",
+        "path": "./themes/gitpaulo_nord.json"
+      },
+      {
+        "label": "GitPaulo Synthwave",
+        "uiTheme": "vs-dark",
+        "path": "./themes/gitpaulo_synthwave.json"
       }
     ]
   },

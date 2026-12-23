@@ -1,0 +1,9 @@
+{
+  "$schema": "vscode://schemas/color-theme",
+  "type": "dark",
+  "semanticHighlighting": true,
+  "colors": {
+    // The color of code that no syntax rule matches. SynthWave '84 leaves it to VS Code, whose default this is.
+    "editor.foreground": "#BBBBBB"
+  }
+}

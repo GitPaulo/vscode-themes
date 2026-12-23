@@ -1,0 +1,9 @@
+{
+  "$schema": "vscode://schemas/color-theme",
+  "type": "dark",
+  "semanticHighlighting": true,
+  "colors": {
+    // The color of code that no syntax rule matches, so it belongs to Nord rather than to the shared UI.
+    "editor.foreground": "#D8DEE9"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "$schema": "vscode://schemas/color-theme",
+  "type": "dark",
+  "semanticHighlighting": true,
+  "colors": {
+    // The color of code that no syntax rule matches, so it belongs to Monokai rather than to the shared UI.
+    "editor.foreground": "#F8F8F2"
+  }
+}

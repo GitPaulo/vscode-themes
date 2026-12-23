@@ -12,7 +12,7 @@ These are my vscode themes that i've used and changed over the years 🫡
 curl -fsSL https://raw.githubusercontent.com/GitPaulo/vscode-themes/main/scripts/install.sh | bash
 ```
 
-This installs the latest release into VS Code and VS Code Insiders. Then pick a theme with **Preferences: Color Theme**: Default, Minimal, Github, Gruvbox, Original or Tsoding.
+This installs the latest release into VS Code and VS Code Insiders. Then pick a theme with **Preferences: Color Theme**: Default, Minimal, Github, Gruvbox, Monokai, Nord, Original, Synthwave or Tsoding.
 
 After an update, run **Developer: Reload Window** in windows that were already open.
 
@@ -33,5 +33,11 @@ For Codespaces, install the themes in a VS Code profile from outside the codespa
 [Try the themes in your browser](https://gitpaulo.github.io/vscode-themes/), where you can change any color without saving it.
 
 To edit them for real, run `npm install`, then `npm run editor`. See [DEVELOPMENT.md](DEVELOPMENT.md) for the rest.
+
+Some themes use the syntax colors of others, all under the MIT License:
+
+- Monokai: [VS Code's Monokai](https://github.com/microsoft/vscode/tree/main/extensions/theme-monokai), Copyright (c) Microsoft Corporation
+- Nord: [Nord](https://github.com/nordtheme/visual-studio-code), Copyright (c) 2016-present Sven Greb
+- Synthwave: [SynthWave '84](https://github.com/robb0wen/synthwave-vscode), Copyright (c) 2019 Robb Owen
 
 The editor uses Microsoft's [Codicons](https://github.com/microsoft/vscode-codicons) (CC BY 4.0) and [theme color reference](https://code.visualstudio.com/api/references/theme-color) (CC BY 3.0 US).
