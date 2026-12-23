@@ -50,5 +50,4 @@ jobs:
           files: |
             dist/*.vsix
             themes/*.json
-        env:
-          GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          token: ${{ secrets.GH_PAT }}
