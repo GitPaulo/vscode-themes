@@ -58,6 +58,15 @@ test('white, grey and black have no hue', () => {
   assert.deepEqual(['#ffe', '#4f4c4c', '#0000ff80'].map(hasHue), [true, true, true]);
 });
 
+test('a rule without a color passes on the one of a broader rule, and longer parents win', () => {
+  const fg = { foreground: '#ffffff' };
+  const first = (rules: [string, object][], scopes: string[]) => matchingRules(rules.map(([scope, settings]) => ({ scope, settings })), scopes)[0];
+  const parameter = ['source.go', 'variable.parameter.go'];
+  assert.equal(first([['variable', fg], ['variable.parameter', { fontStyle: 'italic' }], ['source.go variable', fg]], parameter), 0);
+  assert.equal(first([['variable', fg], ['source.go variable', fg]], parameter), 1);
+  assert.equal(first([['source.go variable', fg], ['source variable', fg]], parameter), 0);
+});
+
 test('the first matching rule is the one that colors the token', async () => {
   const { themes, samples } = readState(ROOT);
   for (const { name, tokenColors } of themes) {

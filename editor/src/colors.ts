@@ -51,21 +51,32 @@ export function ownScope(scopes: string[]): string | undefined {
 /** Indexes of all rules that could color a token, starting with the one that does. Follows the order of VS Code. */
 export function matchingRules(rules: TokenRule[], scopes: string[]): number[] {
   const covers = (selector: string, scope: string) => scope === selector || scope.startsWith(`${selector}.`);
-  const matches = rules.flatMap((rule, index) => (!rule.settings?.foreground ? [] : selectorsOf(rule).flatMap((selector) => {
+  const matches = rules.flatMap((rule, index) => selectorsOf(rule).flatMap((selector) => {
     const [target, ...parents] = selector.split(/\s+/).reverse();
-    for (let level = scopes.length - 1; level >= 0; level--) {
-      if (!covers(target, scopes[level])) continue;
+    return scopes.flatMap((scope, level) => {
+      if (!covers(target, scope)) return [];
       let ancestor = level;
       const hasParents = parents.every((parent) => {
         while (--ancestor >= 0) if (covers(parent, scopes[ancestor])) return true;
         return false;
       });
-      if (hasParents) return [{ index, rank: [level, target.split('.').length, parents.length, index] }];
-    }
-    return [];
-  })));
+      const hasColor = !!rule.settings?.foreground;
+      return hasParents ? [{ index, level, hasColor, parents: parents.join(' '), rank: [level, target.split('.').length, ...scopes.map((_, i) => parents[i]?.length ?? 0), index] }] : [];
+    });
+  }));
   matches.sort((a, b) => b.rank.map((value, i) => value - a.rank[i]).find((difference) => difference !== 0) ?? 0);
-  return [...new Set(matches.map((m) => m.index))];
+
+  // Only the most specific rule for each scope counts. If it sets just a font style, it takes its color from a broader
+  // rule with the same parents or none, which then wins over rules that are more specific than that one.
+  let applied: number | undefined;
+  for (let level = scopes.length - 1; level >= 0 && applied === undefined; level--) {
+    const [top, ...broader] = matches.filter((m) => m.level === level);
+    const colored = broader.filter((m) => m.hasColor);
+    const source = top?.hasColor ? top : colored.find((m) => m.parents === top.parents) ?? colored.find((m) => !m.parents);
+    applied = source?.index;
+  }
+  const others = matches.filter((m) => m.hasColor).map((m) => m.index);
+  return [...new Set(applied === undefined ? others : [applied, ...others])];
 }
 
 const selectorsOf = (rule: TokenRule) => [rule.scope ?? []].flat().flatMap((s) => s.split(',')).map((s) => s.trim()).filter(Boolean);
