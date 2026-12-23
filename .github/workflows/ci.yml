@@ -46,7 +46,9 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: "Release ${{ github.ref_name }}"
-          body: "Automated VSIX release for ${{ github.ref_name }}"
-          files: dist/*.vsix
+          body: "Automated release for ${{ github.ref_name }}"
+          files: |
+            dist/*.vsix
+            themes/*.json
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}

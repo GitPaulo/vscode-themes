@@ -21,7 +21,11 @@ There are two ways to see changes live, and they work together:
 
 Every push to `main` publishes the editor to [GitHub Pages](https://gitpaulo.github.io/vscode-themes/) as a demo that cannot save.
 
-## Add a theme
+## Add or delete a theme
+
+In the editor, press **+** next to the theme picker, or the trash can to delete the theme that is open. Names always start with "GitPaulo". A new theme is a full copy of the one you start from, so it never `extends` another. A theme that others extend cannot be deleted.
+
+To add one by hand:
 
 1. Create `src/<theme>/` with the two files above.
 2. Add it to `contributes.themes` in `package.json`. Its `label` is the name shown in VS Code.
@@ -54,4 +58,4 @@ CLI. Other diagnostics and installation failures still surface.
 
 ## Release
 
-Change `version` in `package.json`, then push a matching `v<version>` tag. CI attaches the VSIX to a GitHub release.
+Change `version` in `package.json`, then push a matching `v<version>` tag. CI attaches the VSIX and the theme JSON files to a GitHub release.
