@@ -140,7 +140,7 @@ function removeRule(text: string, index: number) {
   return text.slice(0, endOf(previous)) + (between.startsWith(',') ? between.slice(1) : between) + text.slice(endOf(node));
 }
 
-function setValue(text: string, jsonPath: jsonc.JSONPath, value: unknown) {
+export function setValue(text: string, jsonPath: jsonc.JSONPath, value: unknown) {
   const formattingOptions = { insertSpaces: true, tabSize: 2, eol: '\n' };
   return jsonc.applyEdits(text, jsonc.modify(text, jsonPath, value, { formattingOptions }));
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
-import type { Entry } from '../server/state.ts';
+import type { Entry, Theme } from '../server/state.ts';
 import { sameTarget } from '../server/target.ts';
 import { CodePreview } from './CodePreview.tsx';
 import { ColorEditor } from './ColorEditor.tsx';
@@ -10,7 +10,8 @@ import { History } from './History.tsx';
 import { highlight, languageOf, markerRules, type Token } from './highlight.ts';
 import { anchorOf, placeBelow, type Box } from './placement.ts';
 import { Popover } from './Popover.tsx';
-import type { Store } from './store.ts';
+import type { Snapshot, Store } from './store.ts';
+import { CreateTheme, DeleteTheme } from './ThemeDialogs.tsx';
 import { Locate, Tooltip } from './Tooltip.tsx';
 import { WorkbenchPreview } from './WorkbenchPreview.tsx';
 
@@ -39,6 +40,9 @@ export function App({ store, isDemo }: Props) {
   const [selection, setSelection] = useState<Selection | null>(null);
   /** Where the history is open. Never at the same time as the color editor. */
   const [historyAnchor, setHistoryAnchor] = useState<Box | null>(null);
+  const [dialog, setDialog] = useState<{ kind: 'create' } | { kind: 'delete'; theme: Theme } | null>(null);
+  /** Says what a dialog did, until the next change. */
+  const [notice, setNotice] = useState<{ text: string; history: Snapshot['history'] } | null>(null);
   const [isPreviewed, setIsPreviewed] = useState(true);
   const main = useRef<HTMLElement>(null);
   const preview = useRef<HTMLElement>(null);
@@ -84,6 +88,17 @@ export function App({ store, isDemo }: Props) {
     setThemeName(name);
     // Tokens and UI colors mean the same in every theme; syntax rules do not.
     if (selection?.row?.rule !== undefined) setSelection(null);
+  }
+
+  function openDialog(next: NonNullable<typeof dialog>) {
+    close('outside');
+    setDialog(next);
+  }
+
+  function finishDialog(name: string, text: string) {
+    setDialog(null);
+    switchTheme(name);
+    setNotice({ text, history: store.getSnapshot().history });
   }
 
   function switchSample(name: string) {
@@ -134,9 +149,15 @@ export function App({ store, isDemo }: Props) {
     <>
       <header className="toolbar">
         <h1><Icon name="symbol-color" /> Theme editor</h1>
-        <label>Theme <Select value={theme?.name} onChange={(e) => switchTheme(e.target.value)}>
-          {state.themes.map((t) => <option key={t.name} value={t.name}>{t.label}</option>)}
-        </Select></label>
+        <div className="theme-picker">
+          <label>Theme <Select value={theme?.name} onChange={(e) => switchTheme(e.target.value)}>
+            {state.themes.map((t) => <option key={t.name} value={t.name}>{t.label}</option>)}
+          </Select></label>
+          {theme && <>
+            <button className="icon-button" aria-haspopup="dialog" aria-label="New theme" title="New theme" onClick={() => openDialog({ kind: 'create' })}><Icon name="add" /></button>
+            <button className="icon-button" aria-haspopup="dialog" aria-label={`Delete ${theme.label}`} title={`Delete ${theme.label}`} onClick={() => openDialog({ kind: 'delete', theme })}><Icon name="trash" /></button>
+          </>}
+        </div>
         <label>Sample <Select value={sample?.name} onChange={(e) => switchSample(e.target.value)}>
           {state.samples.map((s) => <option key={s.name}>{s.name}</option>)}
         </Select></label>
@@ -148,7 +169,9 @@ export function App({ store, isDemo }: Props) {
         </div>
         {isDemo && <span className="muted">Demo: changes are not saved. <a href="https://github.com/GitPaulo/vscode-themes">View on GitHub</a></span>}
         <span role="status" className="muted">
-          {!isDemo && (draft ? <><Icon name="sync" /> Saving…</> : history.length > 0 && !error && <><Icon name="check" /> Saved</>)}
+          {!isDemo && draft ? <><Icon name="sync" /> Saving…</>
+            : notice?.history === history ? <><Icon name="check" /> {notice.text}</>
+            : !isDemo && history.length > 0 && !error && <><Icon name="check" /> Saved</>}
         </span>
       </header>
 
@@ -187,6 +210,29 @@ export function App({ store, isDemo }: Props) {
           <ColorList theme={theme} activeId={active?.id} colorOf={colorOf} onSelect={selectEntry} />
           {!active && <Tooltip theme={theme} colorOf={colorOf} />}
         </main>
+      )}
+
+      {dialog?.kind === 'create' && (
+        <CreateTheme
+          store={store}
+          themes={state.themes}
+          onClose={() => setDialog(null)}
+          onCreated={({ name, label }) => finishDialog(name, `${label} created`)}
+        />
+      )}
+      {dialog?.kind === 'delete' && (
+        <DeleteTheme
+          store={store}
+          themes={state.themes}
+          theme={dialog.theme}
+          isDemo={isDemo}
+          onClose={() => setDialog(null)}
+          onDeleted={() => {
+            const index = state.themes.findIndex((t) => t.name === dialog.theme.name);
+            const neighbor = state.themes[index + 1] ?? state.themes[index - 1];
+            finishDialog(neighbor.name, `${dialog.theme.label} deleted`);
+          }}
+        />
       )}
 
       {historyAnchor && (
@@ -234,6 +280,7 @@ function useUndoShortcuts(store: Store) {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.target instanceof HTMLInputElement) return;
       e.preventDefault();
+      if (document.querySelector('dialog[open]')) return;
       void (e.shiftKey ? store.redo() : store.undo());
     };
     window.addEventListener('keydown', onKeyDown);

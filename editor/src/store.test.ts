@@ -5,6 +5,7 @@ import path from 'node:path';
 import { test, type TestContext } from 'node:test';
 import { ROOT } from '../../scripts/lib/themes.mjs';
 import { applyEdit, type Edit } from '../server/edit.ts';
+import { createTheme, deleteTheme } from '../server/manage.ts';
 import { readState, type EditorState } from '../server/state.ts';
 import { createStore } from './store.ts';
 
@@ -34,6 +35,8 @@ async function setup() {
       colors[key] = edit.value!;
       return read();
     },
+    create: async () => read(),
+    delete: async () => read(),
   }, 60_000);
   await store.refresh();
   return { store, colors, edits, backend };
@@ -176,6 +179,8 @@ async function setupFiles(t: TestContext) {
       applyEdit(root, edit);
       return readState(root);
     },
+    create: async (theme) => { createTheme(root, theme); return readState(root); },
+    delete: async (theme) => { deleteTheme(root, theme); return readState(root); },
   }, 60_000);
   await store.refresh();
   const theme = () => store.getSnapshot().state!.themes.find((t) => t.name === 'minimal')!;
@@ -207,4 +212,39 @@ test('changing a rule while an earlier one is removed changes the right one, and
   await store.undo();
   await store.undo();
   assert.deepEqual([theme().tokenColors, store.getSnapshot().error], [before, null]);
+});
+
+test('deleting a theme saves its pending color first and forgets its changes, but not those of other themes', async (t) => {
+  const { store } = await setupFiles(t);
+  const find = (name: string) => store.getSnapshot().state!.themes.find((t) => t.name === name);
+  const change = (name: string, value: string) => store.change(find(name)!.entries[0], value);
+  for (const name of ['Zz A', 'Zz B', 'Zz Copy']) assert.equal(await store.createTheme({ name, from: 'minimal' }), null);
+  change('zz-a', '#111111');
+  change('zz-copy', '#222222');
+  change('zz-b', '#333333');
+  change('zz-copy', '#444444');
+  store.flush();
+  await store.undo();
+  await store.save({ ...find('zz-copy')!.newRule, rule: 'test.x' }, '#555555');
+  change('zz-copy', '#666666');
+  assert.equal(await store.deleteTheme('zz-copy'), null);
+
+  const { history, position, draft, error } = store.getSnapshot();
+  assert.deepEqual([history.map((c) => c.after), position, draft, error], [['#111111', '#333333'], 2, null, null]);
+  // A new theme with the same name starts without the old one's changes.
+  await store.createTheme({ name: 'Zz Copy', from: 'zz-a' });
+  await store.goTo(null);
+  assert.equal(store.getSnapshot().error, null);
+  assert.equal(find('zz-copy')!.entries[0].value, '#111111');
+  await store.redo();
+  assert.equal(find('zz-a')!.entries[0].value, '#111111');
+});
+
+test('a theme that cannot be added or deleted is reported to the caller only, and does not block later changes', async (t) => {
+  const { store } = await setupFiles(t);
+  assert.match((await store.deleteTheme('nope'))!, /no longer exists/);
+  assert.match((await store.createTheme({ name: 'Minimal', from: 'minimal' }))!, /already exists/);
+  assert.equal(store.getSnapshot().error, null);
+  const results = await Promise.all([store.createTheme({ name: 'Zz Copy', from: 'minimal' }), store.createTheme({ name: 'Zz Copy', from: 'minimal' })]);
+  assert.deepEqual(results, [null, 'GitPaulo Zz Copy already exists.']);
 });

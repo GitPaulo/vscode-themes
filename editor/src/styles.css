@@ -95,6 +95,8 @@ label { display: inline-flex; align-items: center; gap: var(--space-2); }
 
 .toolbar h1 { font-size: var(--text-large); }
 .group { display: flex; gap: var(--space-2); }
+.theme-picker { display: flex; align-items: center; gap: var(--space-1); }
+.theme-picker label { margin-right: var(--space-1); }
 
 .message { padding: var(--space-3) var(--space-4); }
 .message.error { display: flex; align-items: flex-start; gap: var(--space-2); background: #5f1d1d; }
@@ -273,6 +275,32 @@ main {
 .history li button > span { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .history .name { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .history .undone .name { color: var(--muted); text-decoration: line-through; }
+
+/* Modal dialogs */
+.modal {
+  width: min(26rem, 100vw - 32px);
+  padding: var(--space-4);
+  color: inherit;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.6);
+}
+.modal::backdrop { background: rgb(0 0 0 / 0.6); }
+.modal, .modal form { gap: var(--space-4); }
+.modal[open], .modal form { display: grid; }
+.modal h2 { font-size: var(--text-large); line-height: 1.3; }
+.modal :is(h2, p) { overflow-wrap: anywhere; }
+.modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.form-field { display: grid; gap: var(--space-1); }
+.form-field .select select { width: 100%; }
+.prefixed { display: flex; align-items: center; gap: var(--space-2); }
+.prefixed input { flex: 1; min-width: 0; }
+.error-text { color: var(--danger); }
+/* Stays rendered, because screen readers only announce an alert that was there before its text. */
+.modal > .error-text:empty { margin-top: calc(-1 * var(--space-4)); }
+.primary { --surface: #e4e4e7; --surface-hover: #fff; --surface-active: #c8c8ce; color: #18181b; border-color: transparent; }
+.danger { --surface: #b91c1c; --surface-hover: #991b1b; --surface-active: #7f1d1d; color: #fff; border-color: transparent; }
 
 /* Tooltip. The pointer passes through it, so that it never gets in the way. */
 .tooltip {

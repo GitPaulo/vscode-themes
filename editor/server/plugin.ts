@@ -3,9 +3,11 @@ import path from 'node:path';
 import type { Plugin } from 'vite';
 import { ROOT } from '../../scripts/lib/themes.mjs';
 import { applyEdit, EditError } from './edit.ts';
+import { createTheme, deleteTheme } from './manage.ts';
 import { readState } from './state.ts';
 
 const STATE_MODULE = 'virtual:theme-state';
+const ACTIONS = { edit: applyEdit, create: createTheme, delete: deleteTheme };
 
 /**
  * Serves the theme sources to the UI, writes edits back, and announces changes made elsewhere.
@@ -34,19 +36,21 @@ export function themeFiles(root = ROOT): Plugin {
 
       server.middlewares.use('/api/state', (_req, res) => send(res, 200, readState(root)));
 
-      server.middlewares.use('/api/edit', async (req, res) => {
-        try {
-          // Requiring JSON makes browsers preflight cross-origin requests, which Vite's CORS policy then rejects.
-          if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') {
-            throw new EditError(415, 'Expected a JSON POST request.');
+      for (const [name, action] of Object.entries(ACTIONS)) {
+        server.middlewares.use(`/api/${name}`, async (req, res) => {
+          try {
+            // Requiring JSON makes browsers preflight cross-origin requests, which Vite's CORS policy then rejects.
+            if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json') {
+              throw new EditError(415, 'Expected a JSON POST request.');
+            }
+            action(root, await readJson(req));
+            send(res, 200, readState(root));
+          } catch (e) {
+            if (!(e instanceof EditError)) server.config.logger.error(String(e));
+            send(res, e instanceof EditError ? e.status : 500, { error: e instanceof Error ? e.message : String(e) });
           }
-          applyEdit(root, await readJson(req));
-          send(res, 200, readState(root));
-        } catch (e) {
-          if (!(e instanceof EditError)) server.config.logger.error(String(e));
-          send(res, e instanceof EditError ? e.status : 500, { error: e instanceof Error ? e.message : String(e) });
-        }
-      });
+        });
+      }
     },
   };
 }

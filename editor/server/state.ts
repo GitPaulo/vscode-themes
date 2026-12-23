@@ -16,6 +16,8 @@ export interface Entry extends Target {
 export interface Theme {
   name: string;
   label: string;
+  /** Name of the theme that this one builds on. */
+  extends?: string;
   tokenColors: TokenRule[];
   entries: Entry[];
   /** Where the next syntax rule of this theme goes. */
@@ -49,7 +51,7 @@ export function readState(root: string): EditorState {
 /** Identifies a syntax rule. */
 export const scopesOf = (rule: TokenRule) => [rule.scope ?? []].flat().join(', ');
 
-function toTheme({ name, label, colors, tokenColors, semanticTokenColors, origins }: ResolvedTheme, root: string): Theme {
+function toTheme({ name, label, extends: parent, colors, tokenColors, semanticTokenColors, origins }: ResolvedTheme, root: string): Theme {
   const entries: Entry[] = [];
   const relative = (file: string) => path.relative(path.join(root, 'src'), file).split(path.sep).join('/');
   const add = (kind: Entry['kind'], key: string | number, label: string, value: unknown, origin: Origin, ...subPath: string[]) => {
@@ -73,7 +75,7 @@ function toTheme({ name, label, colors, tokenColors, semanticTokenColors, origin
   }
   const file = `${name}/syntax.json`;
   const count = origins.tokenColors.filter((o) => relative(o.file) === file).length;
-  return { name, label, tokenColors, entries, newRule: { file, path: ['tokenColors', count, 'settings', 'foreground'] } };
+  return { name, label, ...(parent && { extends: parent }), tokenColors, entries, newRule: { file, path: ['tokenColors', count, 'settings', 'foreground'] } };
 }
 
 function readSamples(dir: string): Sample[] {

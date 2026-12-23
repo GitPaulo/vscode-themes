@@ -385,115 +385,109 @@
     {
       "scope": "constant.other.description.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.bracket.square.begin.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.bracket.square.end.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "storage.type.class.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.bracket.curly.begin.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "variable.other.link.underline.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
-      }
-    },
-    {
-      "scope": "entity.name.type.instance.jsdoc",
-      "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.bracket.curly.end.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "keyword.operator.assignment.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "keyword.operator.control.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "constant.other.email.link.underline.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.bracket.angle.begin.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "entity.name.tag.inline.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.bracket.angle.end.jsdoc",
       "settings": {
-        "foreground": "#4f4c4c"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "constant.other.option",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "string.unquoted.argument",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "punctuation.definition.character-class",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "string.regexp.character-class",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "string.regexp.unquoted",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
@@ -505,19 +499,13 @@
     {
       "scope": "variable.other.normal",
       "settings": {
-        "foreground": "#ffffff"
-      }
-    },
-    {
-      "scope": "support.class",
-      "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
       "scope": "storage.type.generic",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {
@@ -529,7 +517,7 @@
     {
       "scope": "string.tag",
       "settings": {
-        "foreground": "#ffffff"
+        "foreground": "#ffffffde"
       }
     },
     {

@@ -1,24 +1,50 @@
 import type { Edit } from '../server/edit.ts';
 import type { EditorState, Entry, Theme } from '../server/state.ts';
 import { findTarget, type Target } from '../server/target.ts';
+import { deletionBlocker, nameTheme } from '../server/themeRules.ts';
 import type { Api } from './store.ts';
 
-/** Stands in for the server on the published site: colors can be changed and undone, but only in this tab. */
+/** Stands in for the server on the published site: colors and themes can be changed, but only in this tab. */
 export function createDemoApi(load: () => Promise<EditorState>): Api {
   let state: Promise<EditorState> | undefined;
   const current = () => (state ??= load());
+  async function change(update: (themes: Theme[]) => Theme[]) {
+    const { themes, ...rest } = await current();
+    const next = { ...rest, themes: update(themes) };
+    state = Promise.resolve(next);
+    return next;
+  }
 
   return {
     load: current,
-    async edit(edit) {
-      const { themes, ...rest } = await current();
-      const next = {
-        ...rest,
-        themes: themes.map((theme) => applyEdit(theme, edit)),
-      };
-      state = Promise.resolve(next);
-      return next;
-    },
+    edit: (edit) => change((themes) => themes.map((theme) => applyEdit(theme, edit))),
+    create: ({ name, from }) => change((themes) => {
+      const named = nameTheme(name, themes);
+      if ('error' in named) throw new Error(named.error);
+      const copy = copyTheme(themes.find((t) => t.name === from)!, named);
+      return [...themes, copy].sort((a, b) => (a.name < b.name ? -1 : 1));
+    }),
+    delete: ({ name }) => change((themes) => {
+      const blocker = deletionBlocker(name, themes);
+      if (blocker) throw new Error(blocker);
+      return themes.filter((t) => t.name !== name);
+    }),
+  };
+}
+
+/** The copy has its own version of everything but the shared UI colors, also of what the original inherits. */
+function copyTheme({ tokenColors, entries }: Theme, { name, label }: Pick<Theme, 'name' | 'label'>): Theme {
+  const syntax = `${name}/syntax.json`;
+  return {
+    name,
+    label,
+    tokenColors,
+    entries: entries.map((e) => {
+      if (e.kind === 'syntax') return { ...e, file: syntax, path: e.path.with(1, Number(e.id.slice('syntax:'.length))) };
+      if (e.kind === 'semantic') return { ...e, file: syntax };
+      return e.file.startsWith('base/') ? e : { ...e, file: `${name}/metadata.json` };
+    }),
+    newRule: { file: syntax, path: ['tokenColors', tokenColors.length, 'settings', 'foreground'] },
   };
 }
 

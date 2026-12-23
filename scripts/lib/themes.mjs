@@ -16,6 +16,7 @@ import * as jsonc from 'jsonc-parser';
  * @property {string} name Directory name in `src/`.
  * @property {string} label Name shown in VS Code.
  * @property {string} outFile
+ * @property {string} [extends] Name of the theme that this one builds on.
  * @property {Record<string, unknown>} meta
  * @property {Record<string, string | null>} colors
  * @property {TokenRule[]} tokenColors
@@ -193,7 +194,7 @@ export function loadThemes(root = ROOT) {
     return result;
   };
 
-  const themes = [...own].map(([name, { outFile, label }]) => ({ name, label, outFile, ...resolve(name, []) }));
+  const themes = [...own].map(([name, { outFile, label, parent }]) => ({ name, label, outFile, extends: parent, ...resolve(name, []) }));
 
   for (const [file] of contributed) {
     report(problems, path.join(root, 'package.json'), null, 0, 'error', `contributes.themes path ${path.relative(root, file)} has no src/ directory`);

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from '../../scripts/lib/themes.mjs';
 import { applyEdit } from '../server/edit.ts';
+import { createTheme, deleteTheme } from '../server/manage.ts';
 import { readState } from '../server/state.ts';
 import { createDemoApi } from './demoApi.ts';
 import { createStore } from './store.ts';
@@ -46,4 +47,33 @@ test('the demo adds and removes syntax rules like the server does', async (t) =>
     await both({ ...last, value: null, expected: '#123456' });
   }
   assert.deepEqual(await demo.load(), original);
+});
+
+test('the demo adds and deletes themes like the server does', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'theme-editor-'));
+  t.after(() => fs.rmSync(root, { recursive: true }));
+  for (const name of ['src', 'test_files', 'package.json']) fs.cpSync(path.join(ROOT, name), path.join(root, name), { recursive: true });
+  // One theme with an override, and one that extends it.
+  createTheme(root, { name: 'Zz Parent', from: readState(root).themes[0].name });
+  createTheme(root, { name: 'Zz Child', from: 'zz-parent' });
+  applyEdit(root, { file: 'zz-parent/metadata.json', path: ['colors', 'tab.border'], value: '#123456', expected: null });
+  fs.writeFileSync(path.join(root, 'src/zz-child/metadata.json'), '{ "extends": "zz-parent" }');
+
+  const original = readState(root);
+  const demo = createDemoApi(async () => original);
+  for (const { name: from } of original.themes) {
+    const theme = { name: `Zz Copy of ${from}`, from };
+    createTheme(root, theme);
+    assert.deepEqual(await demo.create(theme), readState(root));
+  }
+  const rule = { ...readState(root).themes.find((t) => t.name === 'zz-copy-of-zz-child')!.newRule, rule: 'test', value: '#123456', expected: null };
+  applyEdit(root, rule);
+  assert.deepEqual(await demo.edit(rule), readState(root));
+
+  await assert.rejects(demo.delete({ name: 'zz-parent' }), /builds on/);
+  await assert.rejects(demo.create({ name: 'Zz Child', from: 'zz-child' }), /already exists/);
+  for (const name of ['zz-copy-of-zz-child', 'zz-child', 'zz-parent']) {
+    deleteTheme(root, { name });
+    assert.deepEqual(await demo.delete({ name }), readState(root));
+  }
 });

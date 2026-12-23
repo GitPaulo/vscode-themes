@@ -13,15 +13,19 @@ async function request(url: string, init?: RequestInit): Promise<EditorState> {
   return body;
 }
 
+const post = (url: string, body: unknown) => request(url, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+  keepalive: true,
+});
+
 /** Reads and writes the files in `src/`, through the development server. */
 const fileApi: Api = {
   load: () => request('/api/state'),
-  edit: (edit) => request('/api/edit', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(edit),
-    keepalive: true,
-  }),
+  edit: (edit) => post('/api/edit', edit),
+  create: (theme) => post('/api/create', theme),
+  delete: (theme) => post('/api/delete', theme),
 };
 
 const isDemo = import.meta.env.PROD;

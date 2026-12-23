@@ -1,10 +1,13 @@
 import type { Edit } from '../server/edit.ts';
+import type { NewTheme } from '../server/manage.ts';
 import type { EditorState } from '../server/state.ts';
 import { findTarget, sameTarget, type Target } from '../server/target.ts';
 
 export interface Api {
   load(): Promise<EditorState>;
   edit(edit: Edit): Promise<EditorState>;
+  create(theme: NewTheme): Promise<EditorState>;
+  delete(theme: { name: string }): Promise<EditorState>;
 }
 
 export interface Snapshot {
@@ -143,6 +146,30 @@ export function createStore(api: Api, saveDelay = 250) {
     });
   }
 
+  /** Adds or deletes a theme. Resolves to an error message, or `null` if it worked. */
+  async function manage(request: () => Promise<EditorState>, onSuccess = () => {}) {
+    flush();
+    let error: string | null = null;
+    await enqueue(async () => {
+      try {
+        const next = await request();
+        onSuccess();
+        receive(next);
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+        await api.load().then(receive, () => {});
+      }
+    });
+    return error;
+  }
+
+  /** Changes to files that no longer exist cannot be undone, nor should they apply to a later theme with that name. */
+  function forget(theme: string) {
+    const isGone = (change: Change) => change.target.file.startsWith(`${theme}/`);
+    position -= history.slice(0, position).filter(isGone).length;
+    history = history.filter((change) => !isGone(change));
+  }
+
   return {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
@@ -157,6 +184,8 @@ export function createStore(api: Api, saveDelay = 250) {
     redo: () => travel(() => history[position]),
     /** Goes back or forward to right after a change, or to before all of them. */
     goTo: (change: Change | null) => travel(() => change),
+    createTheme: (theme: NewTheme) => manage(() => api.create(theme)),
+    deleteTheme: (name: string) => manage(() => api.delete({ name }), () => forget(name)),
     reportError: (error: string) => update({ error }),
     dismissError: () => update({ error: null }),
   };
